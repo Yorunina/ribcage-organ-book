@@ -88,7 +88,7 @@ async function boot() {
   initBuilder();
   initBonds();
   initShell();
-  loadShareFromLocation();
+  setTimeout(loadShareFromLocation, 0);
 }
 
 function initTabs() {
