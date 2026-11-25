@@ -11,7 +11,7 @@ const state = {
   pickSlot: null,
 };
 
-const DATA_V = '30';
+const DATA_V = '31';
 const GROUPS = {
   nature: '自然', ender: '末影', nether: '下界', factory: '工厂', machine: '机械',
   magic: '魔法', food: '食物', infected: '感染', plants: '植物', relics: '遗物',
@@ -88,6 +88,7 @@ async function boot() {
   initBuilder();
   initBonds();
   initShell();
+  loadShareFromLocation();
 }
 
 function initTabs() {
@@ -358,16 +359,8 @@ function initBuilder() {
   $('#cavitySelect').addEventListener('change', (e) => { state.cavityId = e.target.value; state.build = {}; renderSlots(); });
   $('#fillDefault').addEventListener('click', () => { state.build = {}; cavity().defaultOrgans.forEach((d) => { if (state.organById.has(d.item)) state.build[d.pos] = d.item; }); renderSlots(); });
   $('#clearBuild').addEventListener('click', () => { state.build = {}; renderSlots(); });
-  $('#exportBtn').addEventListener('click', () => { $('#share').value = b64urlEncode(JSON.stringify({ c: state.cavityId, s: state.build })); });
-  $('#importBtn').addEventListener('click', () => {
-    try {
-      const data = JSON.parse(b64urlDecode($('#share').value.trim()));
-      if (!state.invTypes[data.c]) throw new Error('未知槽位布局');
-      state.cavityId = data.c; $('#cavitySelect').value = data.c; state.build = {};
-      Object.entries(data.s || {}).forEach(([k, v]) => { if (state.organById.has(v)) state.build[k] = v; });
-      renderSlots();
-    } catch (err) { $('#share').value = '分享码无效：' + err.message; }
-  });
+  $('#exportBtn').addEventListener('click', () => { $('#share').value = b64urlEncode(JSON.stringify([state.cavityId, state.build])); });
+  $('#importBtn').addEventListener('click', () => { applyShareCode($('#share').value.trim(), true); });
   initLibrary();
   $('#pickList').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; state.build[state.pickSlot] = c.dataset.id; closePicker(); renderSlots(); });
   $('#pickQ').addEventListener('input', renderPickList);
@@ -483,6 +476,38 @@ function clearDropStates() { $$('.slot.drop-target').forEach((x) => x.classList.
 
 const b64urlEncode = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64urlDecode = (s) => { const p = s.replace(/-/g, '+').replace(/_/g, '/'); return decodeURIComponent(escape(atob(p + '='.repeat((4 - (p.length % 4)) % 4)))); };
+
+function applyShareCode(code, reportError = false) {
+  try {
+    if (!code) throw new Error('分享码为空');
+    const raw = JSON.parse(b64urlDecode(code));
+    const data = Array.isArray(raw) ? { c: raw[0], s: raw[1] } : raw;
+    if (!data || typeof data.c !== 'string' || !state.invTypes[data.c]) throw new Error('未知槽位布局');
+    state.cavityId = data.c;
+    $('#cavitySelect').value = data.c;
+    state.build = {};
+    Object.entries(data.s || {}).forEach(([k, v]) => {
+      if (/^\d+$/.test(k) && state.organById.has(v)) state.build[k] = v;
+    });
+    renderSlots();
+    if (reportError) $('#share').value = code;
+    return true;
+  } catch (err) {
+    if (reportError) $('#share').value = '分享码无效：' + err.message;
+    return false;
+  }
+}
+
+function loadShareFromLocation() {
+  const params = new URLSearchParams(window.location.search);
+  let code = params.get('share');
+  if (!code && window.location.hash.startsWith('#share=')) code = window.location.hash.slice(7);
+  if (!code) return;
+  if (applyShareCode(code)) {
+    const tab = $$('.tab').find((t) => t.dataset.view === 'builder');
+    if (tab) tab.click();
+  }
+}
 
 function renderSlots() {
   const it = cavity(); const grid = $('#slotgrid');
