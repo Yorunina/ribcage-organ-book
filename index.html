@@ -5,57 +5,122 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RibCage Organ Book</title>
 <meta name="description" content="No Flesh Within Chest 2 · RibCage Organ Book">
+<link rel="icon" href="./optic.png">
 <link rel="preload" as="image" href="./mc/gui/kubejs_player_17.png?v=30">
-<link rel="stylesheet" href="./style.css?v=33">
+<link rel="stylesheet" href="./style.css?v=37">
 </head>
-<body>
+<body class="loading">
+<p id="loading" role="status">正在载入图鉴…</p>
 <header class="top">
-  <div class="brand">
-    <span class="brand-mark" aria-hidden="true"></span>
-    <div class="brand-text"><b>RibCage Organ Book</b><span>No Flesh Within Chest 2</span></div>
+  <a class="brand" href="#home" title="返回首页" aria-label="RibCage Organ Book，返回首页">
+    <span id="brandIcon" aria-hidden="true"></span>
+    <span class="brand-text"><b>RibCage</b><span>Organ Book</span></span>
+  </a>
+  <div class="page-nav">
+    <div class="pack-name">No Flesh Within Chest 2</div>
+    <nav class="tabs" role="tablist" aria-label="主要功能">
+      <button class="tab" role="tab" data-view="codex" aria-selected="true" aria-controls="view-codex">器官图鉴</button>
+      <button class="tab" role="tab" data-view="builder" aria-selected="false" aria-controls="view-builder">胸腔构筑</button>
+      <button class="tab" role="tab" data-view="bonds" aria-selected="false" aria-controls="view-bonds">器官羁绊</button>
+    </nav>
   </div>
-  <nav class="tabs" role="tablist">
-    <button class="tab" role="tab" data-view="codex" aria-selected="true">图鉴</button>
-    <button class="tab" role="tab" data-view="builder" aria-selected="false">构筑</button>
-    <button class="tab" role="tab" data-view="bonds" aria-selected="false">羁绊</button>
-  </nav>
+  <div class="tools">
+    <button class="menu-key" id="groupToggle" aria-controls="filters" aria-expanded="false">分类</button>
+    <label class="search">
+      <span class="search-icon" aria-hidden="true"></span>
+      <input type="search" id="q" placeholder="搜索名称、ID 或效果" aria-label="搜索名称、ID 或效果" autocomplete="off">
+      <kbd>/</kbd>
+    </label>
+    <button class="btn primary" id="filterToggle" popovertarget="refine">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="currentColor"><path d="M1 3h16v2H1zm0 5h16v2H1zm0 5h16v2H1zM4 2h4v4H4zm7 5h4v4h-4zm-6 5h4v4H5z"/></svg>
+      <span id="filterLabel">筛选</span>
+    </button>
+    <div id="refine" popover>
+      <div class="filter-head">
+        <h2>筛选器官</h2>
+        <button class="linkbtn" id="resetFilters">全部重置</button>
+      </div>
+      <div class="filter-group">
+        <h3>稀有度</h3>
+        <div class="chips" id="ranks"></div>
+      </div>
+      <label class="field"><span>触发事件</span><select id="eventFilter"></select></label>
+      <label class="field"><span>属性</span><select id="scoreFilter"></select></label>
+      <div class="filter-foot"><span aria-live="polite">匹配 <b id="count">—</b> 个器官</span><button class="btn primary" popovertarget="refine" popovertargetaction="hide">完成</button></div>
+    </div>
+  </div>
 </header>
 
 <main class="wrap">
-  <section class="view active" id="view-codex">
-    <div class="codex">
-      <aside class="filters" id="filters">
-        <div class="filter-head">
-          <h2>筛选</h2>
-          <button class="linkbtn" id="resetFilters">重置</button>
-        </div>
-        <label class="search">
-          <span class="search-icon" aria-hidden="true"></span>
-          <input type="search" id="q" placeholder="名称 / ID / 效果" autocomplete="off">
-        </label>
-        <div class="filter-group">
-          <h3>分类</h3>
-          <div class="chips" id="groups"></div>
-        </div>
-        <div class="filter-group">
-          <h3>稀有度</h3>
-          <div class="chips" id="ranks"></div>
-        </div>
-        <div class="filter-group">
-          <h3>触发事件</h3>
-          <select id="eventFilter"><option value="">全部事件</option></select>
-        </div>
-        <div class="filter-group">
-          <h3>属性</h3>
-          <select id="scoreFilter"><option value="">全部属性</option></select>
-        </div>
-        <p class="filters-note">数据由整合包脚本与语言文件生成。</p>
-      </aside>
+  <section class="view" id="view-home" aria-labelledby="bookName">
+    <h1 id="bookName" aria-label="RibCage Organ Book">
+      <svg class="wordmark" viewBox="0 0 39 5" aria-hidden="true">
+        <path d="M0 0H4V1H1V2H4V3H1V5H0Z M4 1H5V2H4Z M4 3H5V5H4Z M6 0H9V1H8V4H9V5H6V4H7V1H6Z M10 0H14V1H11V2H14V3H11V4H14V5H10Z M14 1H15V2H14Z M14 3H15V4H14Z M16 1H17V4H16Z M17 0H20V1H17Z M17 4H20V5H17Z M20 1H21V2H20Z M20 3H21V4H20Z M22 1H23V3H26V1H27V5H26V4H23V5H22Z M23 0H26V1H23Z M28 1H29V4H28Z M29 0H33V1H29Z M29 4H32V3H31V2H33V5H29Z M34 0H39V1H35V2H37V3H35V4H39V5H34Z"/>
+      </svg>
+      <svg class="book-sub" viewBox="0 0 39 6" aria-hidden="true">
+        <defs><path id="subtitle" d="M0 1H1V4H2V5H0Z M1 0H3V4H2V1H1Z M4 1H5V2H6V3H5V5H4Z M5 0H7V2H6V1H5Z M6 3H7V5H6Z M8 1H9V4H8Z M9 0H11V1H9Z M9 4H10V3H11V5H9Z M12 1H13V2H14V1H15V5H14V3H13V5H12Z M13 0H14V1H13Z M16 0H17V1H18V3H17V5H16Z M18 3H19V0H20V5H19V4H18Z M24 0H26V1H25V2H26V3H25V4H26V3H27V5H24Z M26 1H27V2H26Z M28 1H29V4H30V5H28Z M29 0H31V4H30V1H29Z M32 1H33V4H34V5H32Z M33 0H35V4H34V1H33Z M36 0H37V2H38V3H37V5H36Z M38 0H39V2H38Z M38 3H39V5H38Z"/></defs>
+        <use href="#subtitle" y="1" fill="#4d4d4d"/>
+        <use href="#subtitle"/>
+      </svg>
+    </h1>
+    <div class="orbit">
+      <button id="homeEye" aria-label="让机械眼眨眼" disabled>
+        <span id="optic" aria-hidden="true">
+          <svg class="instruments" viewBox="-800 -250 1600 500" fill="none">
+            <defs>
+              <pattern id="points" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.15" fill="#e2dfd7"/></pattern>
+              <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V7" stroke="currentColor" stroke-width="2"/></pattern>
+              <g id="pins" fill="currentColor">
+                <path id="row" d="M0 0h3v3H0zM9 0h3v3H9zM18 0h3v3H18z"/>
+                <use href="#row" y="9"/><use href="#row" y="18"/>
+              </g>
+              <path id="cross" stroke="currentColor" d="M-7 0H7M0-7V7"/>
+            </defs>
+            <g class="reference">
+              <path d="M-787 0H787M-626-238V235M626-238V235M-742-182H-348M348 182H742M-529 243V92M529-243V-92"/>
+              <path d="M-625 144H-504L-426 66H-254M625-144H504L426-66H254M528 182L600 110H734M600 110L694 204"/>
+              <path d="M-334-210V210M334-210V210" stroke-dasharray="2 8"/>
+            </g>
+            <g class="register">
+              <use href="#cross" x="-626" y="-182"/><use href="#cross" x="626" y="182"/>
+              <use href="#cross" x="-529" y="144"/><use href="#cross" x="529" y="-144"/>
+              <use href="#pins" x="-687" y="-116"/><use href="#pins" x="666" y="95"/>
+              <path fill="url(#hatch)" d="M-514-186h68v8h-68zM445 178h68v8h-68z"/>
+              <path fill="url(#points)" d="M-753 20h290v111h-290zM464-132h290v111H464z"/>
+            </g>
+            <g class="scale">
+              <path d="M-334-102V102M334-102V102M-418 0H-252M252 0H418"/>
+              <path d="M-334-94V94M334-94V94" stroke-width="7" stroke-dasharray="1 9"/>
+              <path d="M-334-100V100M334-100V100" stroke-width="14" stroke-dasharray="1 49"/>
+              <path d="M-346 0h24M322 0h24M-284-6V6M284-6V6"/>
+            </g>
+            <g class="rider height-mark">
+              <path fill="currentColor" d="M-326-4l7 4-7 4zM326-4l-7 4 7 4z"/>
+              <path stroke="currentColor" d="M-317 0H-265M317 0H265"/>
+            </g>
+            <g class="rider width-mark">
+              <path fill="currentColor" d="M-464-3h6v6h-6zM458-3h6v6h-6z"/>
+            </g>
+          </svg>
+          <span class="ceramic"><span class="lens"><span class="core"></span></span></span>
+          <canvas></canvas>
+        </span>
+      </button>
+    </div>
+    <nav class="portals" aria-label="进入手册">
+      <a href="#codex"><span class="portal-art"><img src="./icons/codex.png" alt="" width="48" height="48"></span><span>器官图鉴<small></small></span></a>
+      <a href="#builder"><span class="portal-art"><img src="./icons/builder.png" alt="" width="48" height="48"></span><span>胸腔构筑<small></small></span></a>
+      <a href="#bonds"><span class="portal-art"><img src="./icons/bonds.png" alt="" width="48" height="48"></span><span>器官羁绊<small></small></span></a>
+    </nav>
+  </section>
 
+  <section class="view" id="view-codex">
+    <div class="codex">
+      <aside class="filters" id="filters" aria-label="器官分类">
+        <div class="rail-head">器官分类<button class="d-close" id="groupClose" aria-label="关闭分类">✕</button></div>
+        <div class="rail" id="groups"></div>
+      </aside>
       <div class="results">
-        <div class="resultbar">
-          <div class="result-count"><strong id="count">—</strong><span class="muted">个器官</span></div>
-        </div>
         <div class="grid" id="grid"></div>
       </div>
 
@@ -72,52 +137,65 @@
   <section class="view" id="view-builder">
     <div class="builder-workbench">
       <aside class="panel organ-library" id="organLibrary">
-        <div class="library-head">
-          <div><span class="eyebrow">ORGAN LIBRARY</span><h2>器官库</h2></div>
-          <span class="library-count" id="libraryCount">—</span>
+        <div class="library-head"><h2>器官库</h2><span class="library-count" id="libraryCount">—</span></div>
+        <label class="search library-search"><span class="search-icon" aria-hidden="true"></span><input type="search" id="libraryQ" aria-label="搜索器官库" placeholder="搜索名称或 ID" autocomplete="off"></label>
+        <div class="library-filters">
+          <select id="libraryGroup" aria-label="器官分类"><option value="">全部分类</option></select>
+          <select id="libraryRank" aria-label="稀有度排序"><option value="">稀有度</option><option value="desc">从高到低</option><option value="asc">从低到高</option></select>
         </div>
-        <label class="search library-search"><span class="search-icon" aria-hidden="true"></span><input type="search" id="libraryQ" placeholder="搜索名称 / ID" autocomplete="off"></label>
-        <div class="library-filters"><select id="libraryGroup"><option value="">全部分类</option></select><select id="libraryRank"><option value="">Rank 排序</option><option value="desc">高 → 低</option><option value="asc">低 → 高</option></select></div>
         <div class="library-list" id="libraryList"></div>
       </aside>
       <section class="panel builder-main">
         <div class="builder-head">
-          <div><span class="eyebrow">BUILD WORKSPACE</span><h2>胸腔构筑</h2></div>
           <label class="field compact"><span>槽位布局</span><select id="cavitySelect"></select></label>
           <div class="row"><button class="btn" id="fillDefault">填入默认器官</button><button class="btn ghost" id="clearBuild">清空</button></div>
         </div>
-        <div class="builder-tip"><span class="tip-key">拖拽</span>器官入槽 · 槽位互换 · 拖出移除 <span class="tip-sep">/</span> <span class="tip-key">右键</span>卸下器官</div>
-        <div class="cavity"><div class="slotgrid" id="slotgrid"></div><div class="remove-zone" id="removeZone"><b>移除器官</b><span>拖到这里松手</span></div></div>
+        <div class="builder-tip">点空槽选器官，点已放入的器官看详情。<span>拖动可换位，右键或拖出可卸下。</span></div>
+        <div class="cavity">
+          <div class="slotgrid" id="slotgrid"></div>
+          <div class="remove-zone" id="removeZone">拖到此处移除</div>
+        </div>
         <p class="hint" id="cavityHint"></p>
+        <section class="share-panel">
+          <h3>分享码</h3>
+          <div class="share-actions">
+            <textarea id="share" rows="2" aria-label="分享码" placeholder="导出后复制，或粘贴分享码导入"></textarea>
+            <button class="btn primary" id="exportBtn">导出</button>
+            <button class="btn" id="importBtn">导入</button>
+          </div>
+        </section>
       </section>
       <aside class="builder-side">
-        <div class="panel result-panel"><h3>选中器官 <span class="panel-note">点槽位</span></h3><div class="fx" id="slotDetail"><span class="hint">点击构筑里的器官查看效果</span></div></div>
-        <div class="panel result-panel"><div class="panel-label">BUILD READOUT</div><h3>属性合计</h3><div class="totals" id="totals"><span class="hint">尚未放入器官</span></div></div>
-        <div class="panel result-panel"><h3>羁绊效果</h3><div class="fx" id="bondfx"><span class="hint">尚未触发羁绊</span></div></div>
-        <div class="panel result-panel share-panel"><h3>分享码</h3><div class="row share-actions"><button class="btn primary" id="exportBtn">导出</button><button class="btn" id="importBtn">导入</button></div><textarea id="share" rows="3" placeholder="导出后复制，或粘贴分享码导入"></textarea></div>
+        <div class="panel result-panel"><h3>选中器官</h3><div class="fx" id="slotDetail"></div></div>
+        <div class="panel result-panel"><h3>属性合计</h3><div class="totals" id="totals"></div></div>
+        <div class="panel result-panel"><h3>羁绊效果</h3><div class="fx" id="bondfx"></div></div>
       </aside>
     </div>
   </section>
 
   <section class="view" id="view-bonds">
-    <div class="section-head">
-      <h2>器官羁绊</h2>
-      <p class="muted" id="bondCount">—</p>
+    <aside class="rail" id="bondNav" aria-label="羁绊分类"></aside>
+    <div class="bond-content">
+      <div class="section-head">
+        <h2>器官羁绊</h2>
+        <p class="muted" id="bondCount">—</p>
+      </div>
+      <div class="bonds" id="bonds"></div>
     </div>
-    <div class="bonds" id="bonds"></div>
   </section>
 </main>
 
 <div class="scrim" id="scrim"></div>
 
-<div class="picker" id="picker"><div class="box">
-  <div class="row" style="justify-content:space-between">
-    <input type="search" id="pickQ" placeholder="搜索器官…">
-    <button class="btn ghost" id="pickClear">移除</button>
+<dialog class="picker" id="picker" aria-label="选择器官"><div class="box">
+  <div class="row">
+    <input type="search" id="pickQ" placeholder="搜索器官…" aria-label="搜索器官">
+    <button class="btn" id="pickClear">取消</button>
   </div>
   <div class="list" id="pickList"></div>
-</div></div>
+</div></dialog>
 
-<script src="./app.js?v=32"></script>
+<script src="./optic.js?v=2"></script>
+<script src="./app.js?v=35"></script>
 </body>
 </html>

@@ -84,36 +84,116 @@ async function boot() {
   }));
   organs.forEach((o) => state.organById.set(o.id, o));
 
-  initTabs();
   initCodex();
   initBuilder();
   initBonds();
   initShell();
-  setTimeout(loadShareFromLocation, 0);
+  initNavigation();
 }
 
-function initTabs() {
-  $$('.tab').forEach((t) => t.addEventListener('click', () => {
-    $$('.tab').forEach((x) => x.setAttribute('aria-selected', String(x === t)));
-    $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${t.dataset.view}`));
-    closeDrawers();
-    window.scrollTo({ top: 0, behavior: 'auto' });
+let optic;
+const views = ['home', 'codex', 'builder', 'bonds'];
+
+function showView(view, animate = true) {
+  const current = $('.view.active');
+  const home = view === 'home';
+  const from = $('#optic').getBoundingClientRect();
+  if ($('#picker').open) closePicker();
+  $('#refine').hidePopover?.();
+  closeDrawers();
+  $$('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.view === view)));
+  $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${view}`));
+  window.scrollTo(0, 0);
+  if (!current || home !== (current.id === 'view-home')) {
+    optic.dock(home ? $('#homeEye') : $('#brandIcon'), animate, from);
+  }
+  document.title = home ? 'RibCage Organ Book' : `${$('.tab[aria-selected=true]').textContent} · RibCage Organ Book`;
+}
+
+function navigate(view) {
+  if (location.hash !== `#${view}`) history.pushState(null, '', `#${view}`);
+  showView(view);
+}
+
+function openOrgan(id) {
+  navigate('codex');
+  if (!$('#grid .card[data-id="' + id + '"]')) $('#resetFilters').click();
+  showDetail(id);
+  $('#grid .sel')?.scrollIntoView({ block: 'center' });
+}
+
+function initNavigation() {
+  optic = createOptic($('#optic'));
+  const descriptions = {
+    '#codex': `${state.organs.length} 个器官`,
+    '#builder': `${Object.keys(state.invTypes).length} 种布局`,
+    '#bonds': `${state.bonds.length} 组羁绊`,
+  };
+  $$('.portals a').forEach((link) => {
+    link.querySelector('small').textContent = descriptions[link.hash];
+    link.addEventListener('focus', () => {
+      const box = link.getBoundingClientRect();
+      optic.aimAt(box.left + box.width / 2, box.top + box.height / 2);
+    });
+  });
+  $$('.portals a, .brand').forEach((link) => link.addEventListener('click', (e) => {
+    if (e.ctrlKey || e.shiftKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    navigate(link.hash.slice(1));
   }));
+  $$('.tab').forEach((t) => t.addEventListener('click', () => navigate(t.dataset.view)));
+  const eye = $('#homeEye');
+  let press;
+  eye.disabled = false;
+  const isTap = (e) => press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) <= 8;
+  eye.addEventListener('pointerdown', (e) => {
+    if (e.isPrimary && e.button === 0) press = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  });
+  eye.addEventListener('pointermove', (e) => {
+    if (e.isPrimary && !isTap(e)) press = null;
+  });
+  eye.addEventListener('pointercancel', () => { press = null; });
+  eye.addEventListener('pointerup', (e) => {
+    if (!e.isPrimary) return;
+    if (isTap(e)) optic.tap();
+    press = null;
+  });
+  eye.addEventListener('click', (e) => {
+    if (e.detail === 0) optic.tap();
+  });
+  document.body.classList.remove('loading');
+  window.addEventListener('hashchange', () => restoreView(true));
+  restoreView(false);
 }
 
 /* ---------- shell / drawers ---------- */
 function closeDrawers() {
   $('#detail').classList.remove('open');
   $('#filters').classList.remove('open');
+  $('#groupToggle').setAttribute('aria-expanded', 'false');
   $('#scrim').classList.remove('on');
 }
 
 function initShell() {
   $('#scrim').addEventListener('click', closeDrawers);
+  $('#groupClose').addEventListener('click', closeDrawers);
+  $('#groupToggle').addEventListener('click', () => {
+    $('#filters').classList.add('open');
+    $('#groupToggle').setAttribute('aria-expanded', 'true');
+    $('#scrim').classList.add('on');
+    $('#groupClose').focus();
+  });
+  compactDetail.addEventListener('change', () => {
+    closeDrawers();
+    if (!compactDetail.matches && !state.selected) renderGrid();
+  });
+  window.matchMedia('(max-width:860px)').addEventListener('change', closeDrawers);
   initTooltip();
   document.addEventListener('keydown', (e) => {
     if (e.key === '/' && document.activeElement !== $('#q') && $('#view-codex').classList.contains('active')) {
       e.preventDefault();
+      closeDrawers();
+      $('#refine').hidePopover();
       $('#q').focus();
     }
     if (e.key === 'Escape') closeDrawers();
@@ -154,15 +234,26 @@ function initTooltip() {
 }
 
 /* ---------- codex ---------- */
+const compactDetail = window.matchMedia('(max-width:1180px)');
+const groupIcons = {
+  nature: 'fox_tail', ender: 'ender_eye', nether: 'blaze_spine', factory: 'brass_funnel',
+  machine: 'burning_heart', magic: 'soul_wing', food: 'baguette_bone', infected: 'rotten_heart',
+  plants: 'vita_sunflower', relics: 'ancient_eternal_cold_crystal', rose: 'rose_quartz_heart', legend: 'prismarine_crown',
+};
+
 function initCodex() {
   const groups = [...new Set(state.organs.map((o) => o.group))].sort(
     (a, b) => (Object.keys(GROUPS).indexOf(a) + 1 || 99) - (Object.keys(GROUPS).indexOf(b) + 1 || 99) || a.localeCompare(b));
-  $('#groups').innerHTML = groups.map((g) =>
-    `<button class="chip" data-g="${g}" aria-pressed="false">${GROUPS[g] || g}</button>`).join('');
+  $('#groups').innerHTML = ['', ...groups].map((g) => {
+    const members = g ? state.organs.filter((o) => o.group === g) : state.organs;
+    const item = members.find((o) => o.path === groupIcons[g]) || members[0];
+    const mark = g ? icon(item.id, 28) : '<span class="all-mark" aria-hidden="true"></span>';
+    return `<button class="chip" data-g="${esc(g)}" aria-pressed="${!g}">${mark}<span>${esc(GROUPS[g] || g || '全部器官')}</span><small>${members.length}</small></button>`;
+  }).join('');
 
   const ranks = [...new Set(state.organs.map((o) => o.rank))].sort((a, b) => a - b);
   $('#ranks').innerHTML = ranks.map((r) =>
-    `<button class="chip" data-r="${r}" aria-pressed="false">阶级 ${r}</button>`).join('');
+    `<button class="chip" data-r="${r}" aria-pressed="false">R${r}</button>`).join('');
 
   const evs = Object.entries(state.events).sort((a, b) => b[1].organs.length - a[1].organs.length);
   $('#eventFilter').innerHTML = '<option value="">全部事件</option>' +
@@ -172,19 +263,19 @@ function initCodex() {
   $('#scoreFilter').innerHTML = '<option value="">全部属性</option>' +
     scoreIds.map((s) => `<option value="${s}">${esc(state.scores[s]?.name || s)}</option>`).join('');
 
-  const chips = (sel, key) => {
-    $(sel).addEventListener('click', (e) => {
-      const b = e.target.closest('.chip');
-      if (!b) return;
-      const on = b.getAttribute('aria-pressed') === 'true';
-      $$(`${sel} .chip`).forEach((x) => x.setAttribute('aria-pressed', 'false'));
-      b.setAttribute('aria-pressed', String(!on));
-      state.filters[key] = on ? '' : (b.dataset.g ?? b.dataset.r);
-      renderGrid();
-    });
-  };
-  chips('#groups', 'group');
-  chips('#ranks', 'rank');
+  $('#groups').addEventListener('click', (e) => {
+    const target = e.target.closest('[data-g]');
+    if (!target) return;
+    state.filters.group = target.dataset.g;
+    closeDrawers();
+    renderGrid();
+  });
+  $('#ranks').addEventListener('click', (e) => {
+    const target = e.target.closest('[data-r]');
+    if (!target) return;
+    state.filters.rank = state.filters.rank === target.dataset.r ? '' : target.dataset.r;
+    renderGrid();
+  });
 
   $('#eventFilter').addEventListener('change', (e) => { state.filters.event = e.target.value; renderGrid(); });
   $('#scoreFilter').addEventListener('change', (e) => { state.filters.score = e.target.value; renderGrid(); });
@@ -195,13 +286,13 @@ function initCodex() {
     $('#q').value = '';
     $('#eventFilter').value = '';
     $('#scoreFilter').value = '';
-    $$('.chip').forEach((c) => c.setAttribute('aria-pressed', 'false'));
     renderGrid();
   });
 
   $('#grid').addEventListener('click', (e) => {
     const c = e.target.closest('.card');
     if (c) showDetail(c.dataset.id);
+    if (e.target.closest('.reset-empty')) $('#resetFilters').click();
   });
 
   renderGrid();
@@ -215,7 +306,7 @@ function matched() {
     if (f.event && !o.events.some((e) => e.event === f.event)) return false;
     if (f.score && !(f.score in o.scores)) return false;
     if (f.q) {
-      const hay = (o.name + ' ' + o.path + ' ' + o.effects.join(' ') + ' ' + o.flavor.join(' ')).toLowerCase();
+      const hay = (o.name + ' ' + o.id + ' ' + o.effects.join(' ') + ' ' + o.flavor.join(' ')).toLowerCase();
       if (!hay.includes(f.q)) return false;
     }
     return true;
@@ -224,9 +315,20 @@ function matched() {
 
 function renderGrid() {
   const list = matched();
+  const { group, rank, event, score } = state.filters;
+  const active = [rank, event, score].filter(Boolean).length;
+  $$('#groups .chip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.g === group)));
+  $$('#ranks .chip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.r === rank)));
+  $('#filterLabel').textContent = active ? `筛选 · ${active}` : '筛选';
+  $('#groupToggle').textContent = GROUPS[group] || '分类';
   $('#count').textContent = list.length;
+  if (!list.some((o) => o.id === state.selected)) {
+    state.selected = null;
+    $('#detail').classList.remove('has-sel');
+  }
+  window.scrollTo(0, 0);
   if (!list.length) {
-    $('#grid').innerHTML = '<p class="hint">没有匹配的器官，试试放宽筛选条件。</p>';
+    $('#grid').innerHTML = '<p class="hint">没有匹配的器官，试试放宽筛选条件。</p><button class="btn reset-empty">重置筛选</button>';
     return;
   }
 
@@ -245,14 +347,15 @@ function renderGrid() {
         <span class="group-count">${items.length}</span>
       </div>
       <div class="cardgrid">${items.map((o) => `
-        <button class="card rank-${o.rank} ${o.id === state.selected ? 'sel' : ''}" data-id="${o.id}">
-          ${icon(o.id, 30)}
+        <button class="card rank-${o.rank} ${o.id === state.selected ? 'sel' : ''}" data-id="${o.id}" aria-pressed="${o.id === state.selected}">
+          <span class="card-art">${icon(o.id, 64)}</span>
           <span class="card-body">
             <span class="n">${esc(o.name)}</span>
-            <span class="g"><i class="rank-dot"></i>${GROUPS[o.group] || o.group}</span>
+            <span class="g"><i class="rank-dot"></i>R${o.rank}</span>
           </span>
         </button>`).join('')}</div>
     </section>`).join('');
+  if (!compactDetail.matches && !state.selected) showDetail(order[0][1][0].id);
 }
 
 /* ---------- detail ---------- */
@@ -260,7 +363,10 @@ function showDetail(id) {
   const o = state.organById.get(id);
   if (!o) return;
   state.selected = id;
-  $$('#grid .card').forEach((c) => c.classList.toggle('sel', c.dataset.id === id));
+  $$('#grid .card').forEach((c) => {
+    c.classList.toggle('sel', c.dataset.id === id);
+    c.setAttribute('aria-pressed', String(c.dataset.id === id));
+  });
 
   const scoreRows = Object.entries(o.scores).map(([k, v]) => {
     const s = state.scores[k] || {};
@@ -277,7 +383,7 @@ function showDetail(id) {
     <div class="d-head">
       <button class="d-close" id="detailClose" aria-label="关闭">✕</button>
       <div class="d-title">
-        ${icon(o.id, 42)}
+        ${icon(o.id, 64)}
         <div>
           <h2 class="d-name">${esc(o.name)}</h2>
           <div class="d-id">${esc(o.id)}</div>
@@ -304,7 +410,7 @@ function showDetail(id) {
   $('#detail').classList.add('has-sel');
   $('#detail').scrollTop = 0;
 
-  if (window.matchMedia('(max-width:1180px)').matches) {
+  if (compactDetail.matches) {
     $('#detail').classList.add('open');
     $('#scrim').classList.add('on');
   }
@@ -319,14 +425,27 @@ function renderRich(text) {
 
 /* ---------- bonds ---------- */
 function initBonds() {
-  $('#bondCount').textContent = `${state.bonds.length} 组 · 按胸腔内标签件数生效`;
+  const nav = $('#bondNav');
+  const all = `<button class="chip" aria-pressed="true" data-index="-1"><span class="all-mark" aria-hidden="true"></span>全部羁绊<small>${state.bonds.length}</small></button>`;
+  nav.innerHTML = all + state.bonds.map((b, i) =>
+    `<button class="chip" data-index="${i}" aria-pressed="false">${icon(b.organs[0], 28)}${esc(b.name)}<small>${b.organs.length}</small></button>`).join('');
+  nav.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-index]');
+    if (!button) return;
+    const index = Number(button.dataset.index);
+    $$('#bondNav button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+    $('#bonds').classList.toggle('single', index >= 0);
+    $$('#bonds .bond').forEach((b, i) => { b.hidden = index >= 0 && i !== index; });
+    window.scrollTo(0, 0);
+  });
+  $('#bondCount').textContent = '按胸腔内的不同器官件数生效';
   $('#bonds').innerHTML = state.bonds.map((b) => {
     const steps = b.thresholds.length
       ? b.thresholds.map((t) =>
           `<li><span class="step-n">${t.count} 件</span><span class="step-t">${esc(t.text.replace(/^（\d+）/, ''))}</span></li>`).join('')
       : '<li><span class="step-t muted">该羁绊暂无文字说明</span></li>';
     const organs = b.organs.map((id) =>
-      `<button class="bond-organ" data-id="${id}" title="${esc(state.organById.get(id)?.name || id)}">${icon(id, 22)}</button>`).join('');
+      `<button class="bond-organ" data-id="${id}" title="${esc(state.organById.get(id)?.name || id)}">${icon(id, 28)}<span>${esc(state.organById.get(id)?.name || id)}</span></button>`).join('');
     return `<article class="bond">
       <div class="bond-head">
         <h3>${esc(b.name)}</h3>
@@ -342,8 +461,7 @@ function initBonds() {
   $('#bonds').addEventListener('click', (e) => {
     const btn = e.target.closest('.bond-organ');
     if (!btn) return;
-    $$('.tab').find((t) => t.dataset.view === 'codex')?.click();
-    showDetail(btn.dataset.id);
+    openOrgan(btn.dataset.id);
   });
 }
 
@@ -365,9 +483,14 @@ function initBuilder() {
   initLibrary();
   $('#pickList').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; state.build[state.pickSlot] = c.dataset.id; closePicker(); renderSlots(); });
   $('#pickQ').addEventListener('input', renderPickList);
-  $('#pickClear').addEventListener('click', () => { delete state.build[state.pickSlot]; closePicker(); renderSlots(); });
+  $('#pickClear').addEventListener('click', closePicker);
+  $('#picker').addEventListener('cancel', closePicker);
   $('#picker').addEventListener('click', (e) => { if (e.target.id === 'picker') closePicker(); });
   renderSlots();
+  new ResizeObserver(([entry]) => {
+    const grid = $('#slotgrid');
+    if (entry.contentRect.width && grid.offsetWidth) grid.style.zoom = Math.min(1, entry.contentRect.width / grid.offsetWidth);
+  }).observe($('.cavity'));
 }
 
 function initLibrary() {
@@ -378,7 +501,7 @@ function initLibrary() {
   $('#libraryRank').addEventListener('change', renderLibrary);
   $('#libraryList').addEventListener('pointerdown', onDragStart);
   $('#libraryList').addEventListener('click', (e) => {
-    if (dragState.moved || dragState.suppressClick) { dragState.suppressClick = false; return; }
+    if (dragState.moved || (e.detail && dragState.suppressClick)) { dragState.suppressClick = false; return; }
     const card = e.target.closest('.library-card');
     if (!card) return;
     const first = cavity().slots.findIndex((_, i) => !state.build[i]);
@@ -394,7 +517,7 @@ function renderLibrary() {
   const list = state.organs.filter((o) => (!group || o.group === group) && (!q || `${o.name} ${o.id} ${o.path}`.toLowerCase().includes(q)))
     .sort((a, b) => (order === 'asc' ? a.rank - b.rank : b.rank - a.rank) || a.name.localeCompare(b.name, 'zh-CN'));
   $('#libraryCount').textContent = list.length;
-  $('#libraryList').innerHTML = list.map((o) => `<button class="library-card rank-${o.rank}" data-id="${esc(o.id)}" type="button">${icon(o.id, 28)}<span class="library-card-body"><b>${esc(o.name)}</b><small><i class="rank-dot"></i>${esc(GROUPS[o.group] || o.group)}</small></span></button>`).join('');
+  $('#libraryList').innerHTML = list.length ? list.map((o) => `<button class="library-card rank-${o.rank}" data-id="${esc(o.id)}" type="button">${icon(o.id, 28)}<span class="library-card-body"><b>${esc(o.name)}</b><small><i class="rank-dot"></i>${esc(GROUPS[o.group] || o.group)} · R${o.rank}</small></span></button>`).join('') : '<p class="hint">没有匹配的器官</p>';
 }
 
 function onDragStart(e) {
@@ -404,6 +527,7 @@ function onDragStart(e) {
 }
 
 function beginDrag(e, source, id, slot, element) {
+  dragState.suppressClick = false;
   dragState.active = true; dragState.moved = false; dragState.source = source; dragState.id = id; dragState.slot = slot; dragState.x = e.clientX; dragState.y = e.clientY; dragState.pointerType = e.pointerType || 'mouse';
   element.classList.add('drag-armed');
   const move = (ev) => onDragMove(ev, element);
@@ -500,22 +624,23 @@ function applyShareCode(code, reportError = false) {
   }
 }
 
-function loadShareFromLocation() {
-  const params = new URLSearchParams(window.location.search);
-  let code = params.get('share');
-  if (!code && window.location.hash.startsWith('#share=')) code = window.location.hash.slice(7);
-  if (!code) return;
-  if (applyShareCode(code)) {
-    const tab = $$('.tab').find((t) => t.dataset.view === 'builder');
-    if (tab) tab.click();
+function restoreView(animate) {
+  const hash = window.location.hash.slice(1);
+  if (views.includes(hash)) {
+    showView(hash, animate);
+    return;
   }
+  const code = hash.startsWith('share=') ? hash.slice(6) : new URLSearchParams(location.search).get('share');
+  showView(code && applyShareCode(code) ? 'builder' : 'home', animate);
 }
 
 function renderSlots() {
   const it = cavity(); const grid = $('#slotgrid');
   if (!it || !it.slots.length) { grid.innerHTML = '<p class="hint">该胸腔类型没有槽位数据。</p>'; $('#cavityHint').textContent = ''; renderTotals(); return; }
   const slots = it.slots; const bgW = (it.size && it.size.x) || (Math.max(...slots.map((s) => s.x)) + 18); const bgH = (it.size && it.size.y) || (Math.max(...slots.map((s) => s.y)) + 18); const k = Math.min(2, 620 / bgW); const size = Math.round(16 * k);
-  grid.style.position = 'relative'; grid.style.width = `${Math.round(bgW * k)}px`; grid.style.height = `${Math.round(bgH * k)}px`;
+  grid.style.width = `${Math.round(bgW * k)}px`;
+  grid.style.height = `${Math.round(bgH * k)}px`;
+  grid.style.zoom = Math.min(1, ($('.cavity').clientWidth || 620) / (bgW * k));
   if (it.bg) { grid.classList.add('has-bg'); grid.style.backgroundImage = `url("./${it.bg}?v=${DATA_V}")`; grid.style.backgroundSize = `${Math.round((it.texW || bgW) * k)}px ${Math.round((it.texH || bgH) * k)}px`; grid.style.backgroundPosition = '0 0'; } else { grid.classList.remove('has-bg'); grid.style.backgroundImage = ''; }
   const typeNumbers = {};
   grid.innerHTML = slots.map((s, i) => {
@@ -537,7 +662,10 @@ function renderSlots() {
   };
   grid.oncontextmenu = (e) => { const el = e.target.closest('.slot'); if (!el) return; e.preventDefault(); delete state.build[Number(el.dataset.i)]; renderSlots(); };
   grid.ondblclick = (e) => { const el = e.target.closest('.slot'); if (el && state.build[Number(el.dataset.i)]) { delete state.build[Number(el.dataset.i)]; renderSlots(); } };
-  const users = it.usedBy.length ? ` · 用于 ${it.usedBy.length} 种胸腔` : ' · 未被任何胸腔类型使用'; $('#cavityHint').textContent = `${it.name}${users}${it.defaultOrgans.length ? ` · 默认 ${it.defaultOrgans.length} 件器官` : ''}`; renderTotals();
+  const defaults = it.defaultOrgans.length;
+  $('#fillDefault').disabled = !defaults;
+  $('#cavityHint').textContent = `已放入 ${Object.keys(state.build).length} / ${slots.length} 件器官 · ${defaults ? `默认 ${defaults} 件` : '该布局没有默认器官'}`;
+  renderTotals();
 }
 
 function renderTotals() {
@@ -571,7 +699,7 @@ function renderSlotDetail() {
   const activation = o.activationEffects || [];
   const slots = o.slotEffects || [];
   const scores = Object.entries(o.scores || {});
-  const body = [`<div class="slot-detail-head">${icon(o.id, 24)}<span><b>${esc(o.name)}</b><small>${esc(GROUPS[o.group] || o.group)} · Rank ${o.rank}</small></span></div>`];
+  const body = [`<div class="slot-detail-head">${icon(o.id, 24)}<span><b>${esc(o.name)}</b><small>${esc(GROUPS[o.group] || o.group)} · R${o.rank}</small></span></div>`];
   if (scores.length) body.push(`<div>${scores.map(([k, v]) => `<div class="total-row"><span class="muted">${esc(state.scores[k]?.name || k)}</span><span>${v > 0 ? '+' : ''}${round(v)}</span></div>`).join('')}</div>`);
   if (fx.length) body.push(`<div class="fx-text">${fx.map((t) => t.trim()).filter(Boolean).map(renderRich).join('<br>')}</div>`);
   if (activation.length) body.push(`<div class="activation-line">槽位激活：${activation.map((entry) => renderRich(entry.text || entry)).join('<br>')}</div>`);
@@ -600,21 +728,24 @@ function openPicker(i) {
   state.pickSlot = i;
   $('#pickQ').value = '';
   renderPickList();
-  $('#picker').classList.add('open');
+  $('#picker').showModal();
   $('#pickQ').focus();
 }
 function closePicker() {
-  $('#picker').classList.remove('open');
+  $('#picker').close();
   state.pickSlot = null;
 }
 function renderPickList() {
   const q = $('#pickQ').value.trim().toLowerCase();
-  const list = state.organs.filter((o) => !q || (o.name + o.path).toLowerCase().includes(q)).slice(0, 120);
+  const list = state.organs.filter((o) => !q || (o.name + o.id).toLowerCase().includes(q));
   $('#pickList').innerHTML = list.map((o) => `
     <button class="card" data-id="${o.id}">
       ${icon(o.id, 24)}
       <span class="card-body"><span class="n">${esc(o.name)}</span><span class="g">${GROUPS[o.group] || o.group}</span></span>
-    </button>`).join('');
+    </button>`).join('') || '<p class="hint">没有匹配的器官</p>';
 }
 
-boot();
+boot().catch((error) => {
+  $('#loading').textContent = '图鉴载入失败，请刷新页面重试。';
+  console.error(error);
+});
