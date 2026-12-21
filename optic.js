@@ -7,6 +7,8 @@ uniform vec4 motor;
 uniform float pixel;
 uniform float alarm;
 uniform float direct;
+uniform float printCells;
+uniform vec2 inkShift;
 uniform sampler2D mark;
 in vec2 uv;
 out vec4 frag;
@@ -231,6 +233,24 @@ vec3 optics(vec3 s,vec3 ray,mat3 basis){
   c+=vec3(.19,.47,.64)*gauss((length(g.xy-vec2(.023,.072))-.476)*95.)*sat(-g.y*2.)*.43;
   return c;
 }
+vec3 halftone(vec3 color,float radius){
+  // Offset the print screen only. The sphere, optics and silhouette stay fixed.
+  vec2 grid=uv*(.67*printCells)+inkShift;
+  vec2 p=abs(fract(grid)-.5)*2.;
+  float d=p.x+p.y-1.;
+  // Diamond coverage; stagger the two junctions to make short ink bridges.
+  float threshold=.5+d*(1.-.5*abs(d));
+  float crossing=(p.x-p.y)*(.5-hash(floor(grid+.5)));
+  threshold+=.24*crossing*(1.-abs(d));
+  float grain=hash(floor(grid*7.))-.5;
+  float tone=max(color.r,max(color.g,color.b));
+  float feather=.86*printCells*pixel;
+  float dots=smoothstep(-feather,feather,tone-threshold+.11*grain);
+  float density=mix(.30,.65,smoothstep(.48,.77,radius));
+  density*=smoothstep(.04,.16,radius)*mix(.75,1.,smoothstep(35.,49.,printCells));
+  vec3 screened=color*(dots/max(.17,tone));
+  return mix(color,screened,density*smoothstep(.075,.23,tone));
+}
 void main(){
   vec2 v=uv*1.034;
   float dist=length(v);if(dist>1.+pixel){frag=vec4(0.);return;}
@@ -253,6 +273,7 @@ void main(){
   float knee=.65+(.045+.095*direct)*openLens*blend(.55,.4,r);
   vec3 peak=max(c-knee,vec3(0.));
   c=min(c,vec3(knee))+peak/(1.+peak/(1.-knee));
+  if(printCells>0.)c=halftone(c,r);
   c+=.017*(hash(gl_FragCoord.xy)-.5);
   frag=vec4(clamp(c,0.,1.),1.-blend(1.-pixel*.61,1.+pixel*.61,dist));
 }`;
@@ -280,7 +301,7 @@ function createOptic(unit) {
     for(let i=0;i<30;i++)ink.fillRect(111+i*9.8,120,i%3?4:7,13);
     gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,label);gl.generateMipmap(gl.TEXTURE_2D);
     const u=name=>gl.getUniformLocation(program,name),g=u('gaze'),m=u('motor'),px=u('pixel'),alarm=u('alarm');
-    const direct=u('direct');
+    const direct=u('direct'),cells=u('printCells'),shift=u('inkShift');
     return (x,y,f,b,l,h,size,red,glow) => {
       if (size !== canvas.width) {
         canvas.width=canvas.height=size;
@@ -291,15 +312,20 @@ function createOptic(unit) {
       gl.uniform4f(m,f,b,l,h);
       gl.uniform1f(alarm,red);
       gl.uniform1f(direct,glow);
+      gl.uniform1f(cells,small?0:printCells);
+      gl.uniform2fv(shift,inkSteps[inkFrame]);
       gl.drawArrays(gl.TRIANGLES,0,3);
     };
   }
   const clock = () => performance.now() / 1000;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  // Four held impressions per 800 ms, in fractions of a cell.
+  const inkSteps = [[0, 0], [-.043, .032], [.024, -.045], [.049, .036]];
+  let inkFrame = 0, inkTimer;
   const ease = x => { const a = Math.min(1, Math.max(0, x)); return a * a * (3 - 2 * a); };
   const eye = { x: -.28, y: .055, vx: 0, vy: 0, focus: .21, blink: 0, glow: 0 };
   let tx = eye.x, ty = eye.y, near = eye.focus, last = clock(), active = last, blinkAt = -50;
-  let small = false, frame = 0, size = 0, flight;
+  let small = false, frame = 0, size = 0, printCells = 0, flight;
   let draw;
   function simple() {
     unit.classList.add('simple');
@@ -311,11 +337,14 @@ function createOptic(unit) {
   canvas.addEventListener('webglcontextlost', simple);
 
   function wake() {
+    clearTimeout(inkTimer);
     active = clock();
     if (!frame) frame = requestAnimationFrame(tick);
   }
   function resize() {
-    size = Math.round(Math.min(1152, unit.clientWidth * Math.max(small ? 2.5 : 1.8, devicePixelRatio)));
+    const diameter = unit.clientWidth;
+    size = Math.round(Math.min(1152, diameter * Math.max(small ? 2.5 : 1.8, devicePixelRatio)));
+    printCells = diameter / Math.min(8, Math.max(6, diameter / 49));
     wake();
   }
   function aimAt(x, y) {
@@ -376,6 +405,7 @@ function createOptic(unit) {
     const t = now / 1000, dt = Math.min(.065, Math.max(.001, t - last));
     last = t;
     const idle = t - active, quiet = reduced.matches, elapsed = t - blinkAt;
+    inkFrame = small || quiet ? 0 : Math.floor(now / 200) % inkSteps.length;
     let x = tx, y = ty, focus = near;
     if (small && idle > 1.2) {
       x = y = 0;
@@ -411,7 +441,11 @@ function createOptic(unit) {
     if (draw && size) draw(...values, lit, heat, size, unit.classList.contains('alert') ? 1 : 0, glow);
     else unit.style.setProperty('--glow', glow.toFixed(4));
     frame = rest === 1 || (small && idle > 2) || (quiet && idle > 1) ? 0 : requestAnimationFrame(tick);
+    if (!frame && !small && !quiet && draw) {
+      inkTimer = setTimeout(() => { frame = requestAnimationFrame(tick); }, 200 - now % 200);
+    }
   }
+  reduced.addEventListener('change', wake);
   window.addEventListener('resize', resize);
   window.addEventListener('pointermove', e => { if (e.isPrimary && !reduced.matches) aimAt(e.clientX, e.clientY); }, { passive: true });
   window.addEventListener('pointerdown', e => { if (e.isPrimary && !reduced.matches) aimAt(e.clientX, e.clientY); }, { passive: true });
