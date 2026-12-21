@@ -633,6 +633,10 @@ body.loading .top,body:has(#view-home.active) .top,body:not(.loading) #loading{d
 .wordmark{width:100%;fill:#979595}
 .book-sub{width:max(23.57%,101px);fill:#b3b3b3}
 .orbit{position:relative;width:var(--d);height:var(--d);margin-bottom:calc(var(--stage)*.097);flex:none}
+.orbit::before{
+  content:'';position:absolute;pointer-events:none;inset:94% 5% -10% 9%;
+  background:radial-gradient(ellipse,#09070691,transparent 69%);
+}
 #homeEye{position:relative;display:block;width:100%;height:100%;border-radius:50%;touch-action:none;-webkit-tap-highlight-color:transparent}
 #homeEye:focus-visible{outline:2px solid #bffbf1;outline-offset:5px}
 .instruments{
@@ -705,10 +709,16 @@ body.loading .top,body:has(#view-home.active) .top,body:not(.loading) #loading{d
 #optic{display:block;position:absolute;inset:0;pointer-events:none;border-radius:50%;perspective:410px;transform-origin:0 0;--x:0;--y:0;--blink:0;--focus:0}
 #optic canvas{display:block;width:100%;height:100%}
 #optic canvas[hidden]{display:none}
-#optic .ceramic{display:none;position:absolute;inset:1.5%;border-radius:50%;overflow:hidden;background:radial-gradient(ellipse at 30% 16%,white,transparent 32%),radial-gradient(ellipse at 37% 24%,transparent 33%,#15294440 70%,#23354c9e),linear-gradient(169deg,#eef5f2 20%,#a3b3aa 45%,#223654 45.2%,#02040c 47%,#d5d9da 48%,#aeb8c5 96%);box-shadow:inset 0 1px 4px #fff8}
+#optic .ceramic{
+  display:none;position:absolute;inset:1.5%;border-radius:50%;overflow:hidden;
+  background:radial-gradient(ellipse at 30% 16%,#d2d2cb90,transparent 32%),
+    radial-gradient(ellipse at 37% 24%,transparent 29%,#2f2d2d55 70%,#1c1a19a6),
+    linear-gradient(169deg,#a4aaa8 20%,#787e7c 45%,#23292f 45.2%,#090a0e 47%,#adb1b2 48%,#777d82 96%);
+  box-shadow:inset 0 1px 4px #cdccc855,inset 0 -4px 16px #201c1a61;
+}
 #optic.simple .ceramic{display:grid;place-items:center}
 #optic .lens{width:65%;height:65%;display:grid;place-items:center;border-radius:50%;background-color:#0d1927;box-shadow:0 6px 10px #000b,inset 0 2px 5px #bfe2f1;background-image:radial-gradient(closest-side,#070c16 77%,#7f99a3 78%,#1b2f44 79%,#07101c 82%,transparent 83% 91%,#030812 92% 96%,#75888b 97%,#172436),conic-gradient(#0a1220,#a8bcc6,#142432,#3c4b5a,#cde1e6,#0a1220);transform:translate(calc(var(--x)*28%),calc(var(--y)*28%)) rotateY(calc(var(--x)*30deg)) rotateX(calc(var(--y)*-30deg))}
-#optic .lens:after{content:'';position:absolute;inset:11%;border-radius:50%;background:radial-gradient(ellipse 20% 12% at 29% 25%,#fff9,transparent),radial-gradient(circle at 30% 25%,white 0 3%,transparent 4%),linear-gradient(140deg,#fff5,transparent 40%);box-shadow:inset 0 2px 5px #b7f1ff80,inset 0 -4px 15px #37628b}
+#optic .lens:after{content:'';position:absolute;inset:11%;border-radius:50%;background:radial-gradient(ellipse 20% 12% at 29% 25%,#fff5,transparent),radial-gradient(circle at 30% 25%,#fffd 0 3%,transparent 4%),linear-gradient(140deg,#fff3,transparent 40%);box-shadow:inset 0 2px 5px #b7f1ff50,inset 0 -4px 15px #30465e}
 #optic .core{display:grid;place-items:center;width:69%;height:69%;border-radius:50%;background:radial-gradient(circle,#040b13 20%,#39f5f1a1 38%,#26dadf80 60%,#041124 70%),repeating-conic-gradient(#72fffa 0 .5deg,#123b4b 1deg 2.7deg);transform:scale(calc(1 - var(--blink)));box-shadow:0 0 30px #35afda66}
 #optic .core:before{content:'';width:calc(42% - var(--focus)*16%);aspect-ratio:1;border-radius:50%;background:#010514;box-shadow:0 0 4px #a3fff8,0 0 13px #47fff5}
 #optic.alert .core{
@@ -717,3 +727,10 @@ body.loading .top,body:has(#view-home.active) .top,body:not(.loading) #loading{d
 }
 #optic.alert .core:before{box-shadow:0 0 4px #ffc8a8,0 0 13px #ff2815}
 #optic.alert .rider{color:#ff7765}
+#optic.simple .core{filter:brightness(calc(1.09 + .29 * var(--glow,0)))}
+#optic.simple .lens::before{
+  content:'';position:absolute;inset:-10%;pointer-events:none;
+  background:radial-gradient(closest-side,transparent 14%,rgb(var(--emitter,44 255 237) / .17) 37%,rgb(var(--emitter,44 255 237) / .46) 58%,transparent 99%);
+  opacity:var(--glow,0);
+}
+#optic.simple.alert{--emitter:255 41 12}

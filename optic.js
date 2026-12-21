@@ -6,6 +6,7 @@ uniform vec2 gaze;
 uniform vec4 motor;
 uniform float pixel;
 uniform float alarm;
+uniform float direct;
 uniform sampler2D mark;
 in vec2 uv;
 out vec4 frag;
@@ -42,7 +43,7 @@ vec3 alloy(vec3 n,float polish){
   b+=vec3(.44,.52,.55)*gauss((f-.68)*7.)+vec3(.55,.64,.78)*gauss((f+.55)*14.);
   b+=vec3(.41,.65,.86)*gauss((r.x-.81)*11.)*.55;
   b+=vec3(.71,.74,.64)*gauss((r.x+.68)*15.)*.66;
-  return b*polish+studio(n,.8)*.55;
+  return b*polish*.81+studio(n,1.)*.34;
 }
 vec3 inset(vec3 c,float d,float side,float w){
   c*=1.-.27*gauss(d/(w*2.7));
@@ -63,18 +64,15 @@ vec3 fastener(vec3 c,vec2 p,float radius){
 vec3 hull(vec3 s,vec3 n,float r){
   float h=s.y+.096+.097*blend(.40,.84,s.z);
   float l=dot(n,L),nv=n.z;
-  float band=blend(-.4,.87,l);
-  vec3 white=mix(vec3(.23,.31,.39),vec3(.64,.702,.677),blend(-.63,.13,l));
-  white=mix(white,vec3(.933,.957,.935),band);
-  white*=.69+.31*blend(.0,.65,nv);
-  white+=vec3(.17,.22,.29)*gauss((nv-.23)*7.2)*(.62+.4*n.x);
-  float fill=blend(-.94,.36,l);
-  vec3 grey=mix(vec3(.45,.49,.54),vec3(.815,.84,.84),fill);
-  grey+=vec3(.09,.105,.12)*gauss((n.y+.78)*4.)*sat(.71-.43*n.x);
-  grey*=.76+.24*blend(.02,.60,nv);
-  grey+=vec3(.049,.085,.129)*gauss((nv-.24)*6.6);
+  float key=blend(-.56,1.02,l);
+  float fill=blend(-.92,.49,l);
+  vec3 white=mix(vec3(.265,.274,.287),vec3(.725,.733,.716),key);
+  vec3 grey=mix(vec3(.308,.316,.32),vec3(.632,.645,.649),fill);
   vec3 c=mix(grey,white,edge(h));
-  c+=studio(n,h<0.?.85:1.35)*(h<0.?.49:.53);
+  c+=vec3(.118,.11,.10)*gauss((n.y+.8)*4.4)*sat(.73-.34*n.x);
+  c*=.55+.45*blend(.04,.66,nv);
+  c+=vec3(.062,.074,.082)*gauss((nv-.24)*8.)*(.62+.38*n.x);
+  c+=studio(n,1.65)*.265;
   c*=.82+.18*blend(0.,.08,abs(h));
   float seam=abs(h)-.052;
   if(seam<.017){
@@ -118,8 +116,8 @@ vec3 hull(vec3 s,vec3 n,float r){
       if(abs(sl.x)<.123){sl.x=mod(sl.x+.0175,.035)-.0175;float groove=box(sl,vec2(.008,.052),.007);c=inset(c,groove,.24,.003);c=mix(c,black,edge(-groove));}
     }
   }
-  c*=1.-.54*exp(-max(0.,r-.692)*35.);
-  c+=vec3(.10,.57,.69)*exp(-max(0.,r-.67)*12.)*motor.z*(.14+.29*sat(-s.y));
+  c*=1.-.47*exp(-max(0.,r-.692)*27.);
+  c+=lampColor()*exp(-max(0.,r-.67)*16.)*motor.z*(.046+.104*sat(-s.y));
   c=mix(c,vec3(.008,.012,.022),.45*blend(.19,.018,nv));
   return c;
 }
@@ -188,6 +186,8 @@ vec3 retina(vec2 p,float focus){
   vec3 crimson=vec3(glow*1.26,.048*glow+.24*c.r*glow,.105*glow+.055*c.r);
   c=mix(c,crimson,alarm);
   c+=lampColor()*(gauss((r-pupil-.036)*115.)*.71+.3*gauss((r-pupil-.04)*22.));
+  c*=1.10+direct*(.04+.31*k*k);
+  c+=mix(vec3(.60,.93,.91),vec3(1.,.24,.12),alarm)*direct*(.16+.35*corona)*k*k*span;
   vec3 pit=vec3(.006,.012,.03)+vec3(.021,.062,.093)*square(r/bore);
   pit+=vec3(.033,.125,.158)*gauss((r/bore-.9)*46.)*sat(-p.y/bore);
   return mix(pit,c,blend(-pixel,pixel,r-pupil));
@@ -223,10 +223,10 @@ vec3 optics(vec3 s,vec3 ray,mat3 basis){
   float top=lamp(g,vec2(-.255,.374),vec2(.182,.074),.018,.48);
   top+=lamp(g,vec2(-.49,.238),vec2(.05,.063),.022,.54)*.73;
   vec3 light=vec3(.84,.97,1.);
-  c+=light*(top*.41+lamp(g,vec2(-.316,.33),vec2(.24,.13),.16,.51)*.21);
-  c+=light*(lamp(g,vec2(-.29,.335),vec2(.054,.037),.017,.50)*.78+lamp(g,vec2(-.35,.266),vec2(.014,.014),.009,.48)*.81);
-  c+=vec3(.51,.81,1.)*(lamp(g,vec2(.395,-.36),vec2(.19,.023),.018,.8)*.42+lamp(g,vec2(.37,-.30),vec2(.20,.01),.024,.79)*.23);
-  c+=vec3(.26,.50,.78)*lamp(g,vec2(.55,.03),vec2(.01,.18),.021,-.22)*.49;
+  c+=light*(top*.26+lamp(g,vec2(-.316,.33),vec2(.24,.13),.16,.51)*.13);
+  c+=light*(lamp(g,vec2(-.29,.335),vec2(.054,.037),.017,.50)*.66+lamp(g,vec2(-.35,.266),vec2(.014,.014),.009,.48)*.79);
+  c+=vec3(.51,.81,1.)*(lamp(g,vec2(.395,-.36),vec2(.19,.023),.018,.8)*.29+lamp(g,vec2(.37,-.30),vec2(.20,.01),.024,.79)*.16);
+  c+=vec3(.26,.50,.78)*lamp(g,vec2(.55,.03),vec2(.01,.18),.021,-.22)*.32;
   c+=vec3(.064,.088,.13)*blend(.10,.235,g.y-g.x*.16+g.x*g.x*.31);
   c+=vec3(.19,.47,.64)*gauss((length(g.xy-vec2(.023,.072))-.476)*95.)*sat(-g.y*2.)*.43;
   return c;
@@ -247,6 +247,12 @@ void main(){
   else c=optics(s,ray,basis);
   c+=mix(vec3(.026,.102,.125),vec3(.2,.022,.01),alarm)*motor.w*exp(-square(r/.73));
   c+=vec3(.24,.016,.005)*alarm*(1.-motor.y)*gauss((r-.51)*8.5);
+  float openLens=square(1.-motor.y)*blend(.08,.23,r);
+  float scatter=(.26*gauss((r-.44)*5.9)+.095*gauss((r-.39)*3.6))*blend(.26,.48,r);
+  c+=mix(vec3(.13,1.,.93),vec3(1.,.084,.023),alarm)*scatter*(.13+direct)*openLens;
+  float knee=.65+(.045+.095*direct)*openLens*blend(.55,.4,r);
+  vec3 peak=max(c-knee,vec3(0.));
+  c=min(c,vec3(knee))+peak/(1.+peak/(1.-knee));
   c+=.017*(hash(gl_FragCoord.xy)-.5);
   frag=vec4(clamp(c,0.,1.),1.-blend(1.-pixel*.61,1.+pixel*.61,dist));
 }`;
@@ -274,7 +280,8 @@ function createOptic(unit) {
     for(let i=0;i<30;i++)ink.fillRect(111+i*9.8,120,i%3?4:7,13);
     gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,label);gl.generateMipmap(gl.TEXTURE_2D);
     const u=name=>gl.getUniformLocation(program,name),g=u('gaze'),m=u('motor'),px=u('pixel'),alarm=u('alarm');
-    return (x,y,f,b,l,h,size,red) => {
+    const direct=u('direct');
+    return (x,y,f,b,l,h,size,red,glow) => {
       if (size !== canvas.width) {
         canvas.width=canvas.height=size;
         gl.viewport(0,0,size,size);
@@ -283,13 +290,14 @@ function createOptic(unit) {
       gl.uniform2f(g,x,y);
       gl.uniform4f(m,f,b,l,h);
       gl.uniform1f(alarm,red);
+      gl.uniform1f(direct,glow);
       gl.drawArrays(gl.TRIANGLES,0,3);
     };
   }
   const clock = () => performance.now() / 1000;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const ease = x => { const a = Math.min(1, Math.max(0, x)); return a * a * (3 - 2 * a); };
-  const eye = { x: -.28, y: .055, vx: 0, vy: 0, focus: .21, blink: 0 };
+  const eye = { x: -.28, y: .055, vx: 0, vy: 0, focus: .21, blink: 0, glow: 0 };
   let tx = eye.x, ty = eye.y, near = eye.focus, last = clock(), active = last, blinkAt = -50;
   let small = false, frame = 0, size = 0, flight;
   let draw;
@@ -393,10 +401,15 @@ function createOptic(unit) {
     }
     eye.focus += (focus - eye.focus) * (1 - Math.exp(-dt * 11));
     eye.blink = Math.max(shutter, eye.blink - dt * 4.35);
-    const lit = (1 - .7 * eye.blink) * (1 - .28 * rest) * (.98 + .02 * Math.sin(t * 3.1));
+    const facing = 1 - ease(Math.hypot(eye.x, eye.y) / .44);
+    const target = small ? 0 : facing * (1 - rest);
+    eye.glow += (target - eye.glow) * (1 - Math.exp(-dt * (target > eye.glow ? 9 : 18)));
+    const glow = eye.glow * (1 - eye.blink);
+    const lit = (1.22 + .31 * glow) * (1 - .7 * eye.blink) * (1 - .28 * rest) * (.98 + .02 * Math.sin(t * 3.1));
     const values = [eye.x, eye.y, eye.focus, eye.blink];
     ['--x', '--y', '--focus', '--blink'].forEach((name, i) => unit.style.setProperty(name, values[i].toFixed(5)));
-    if (draw && size) draw(...values, lit, heat, size, unit.classList.contains('alert') ? 1 : 0);
+    if (draw && size) draw(...values, lit, heat, size, unit.classList.contains('alert') ? 1 : 0, glow);
+    else unit.style.setProperty('--glow', glow.toFixed(4));
     frame = rest === 1 || (small && idle > 2) || (quiet && idle > 1) ? 0 : requestAnimationFrame(tick);
   }
   window.addEventListener('resize', resize);
