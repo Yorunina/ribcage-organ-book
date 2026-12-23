@@ -7,7 +7,7 @@
 <meta name="description" content="No Flesh Within Chest 2 · RibCage Organ Book">
 <link rel="icon" href="./optic.png">
 <link rel="preload" as="image" href="./mc/gui/kubejs_player_17.png?v=30">
-<link rel="stylesheet" href="./style.css?v=41">
+<link rel="stylesheet" href="./style.css?v=44">
 </head>
 <body class="loading">
 <p id="loading" role="status">正在载入图鉴…</p>
@@ -22,6 +22,7 @@
       <button class="tab" role="tab" data-view="codex" aria-selected="true" aria-controls="view-codex">器官图鉴</button>
       <button class="tab" role="tab" data-view="builder" aria-selected="false" aria-controls="view-builder">胸腔构筑</button>
       <button class="tab" role="tab" data-view="bonds" aria-selected="false" aria-controls="view-bonds">器官羁绊</button>
+      <button class="tab" role="tab" data-view="guides" aria-selected="false" aria-controls="view-guides">构筑攻略</button>
     </nav>
   </div>
   <div class="tools">
@@ -111,6 +112,7 @@
       <a href="#codex"><span class="portal-art"><img src="./icons/codex.png" alt="" width="48" height="48"></span><span>器官图鉴<small></small></span></a>
       <a href="#builder"><span class="portal-art"><img src="./icons/builder.png" alt="" width="48" height="48"></span><span>胸腔构筑<small></small></span></a>
       <a href="#bonds"><span class="portal-art"><img src="./icons/bonds.png" alt="" width="48" height="48"></span><span>器官羁绊<small></small></span></a>
+      <a href="#guides"><span class="portal-art"><img src="./icons/guides.png" alt="" width="48" height="48"></span><span>构筑攻略<small></small></span></a>
     </nav>
   </section>
 
@@ -157,7 +159,7 @@
         </div>
         <p class="hint" id="cavityHint"></p>
         <section class="share-panel">
-          <h3>分享码</h3>
+          <div class="guide-launch"><h3>分享码</h3><button class="btn" id="writeBuild">编写攻略</button></div>
           <div class="share-actions">
             <textarea id="share" rows="2" aria-label="分享码" placeholder="导出后复制，或粘贴分享码导入"></textarea>
             <button class="btn primary" id="exportBtn">导出</button>
@@ -183,7 +185,10 @@
       <div class="bonds" id="bonds"></div>
     </div>
   </section>
+  <section class="view" id="view-guides" aria-label="构筑攻略"></section>
 </main>
+<input type="file" id="guideFile" accept=".ribbuild,application/json" hidden>
+<div id="guideNotice" role="status" hidden></div>
 
 <div class="scrim" id="scrim"></div>
 
@@ -196,6 +201,7 @@
 </div></dialog>
 
 <script src="./optic.js?v=6"></script>
-<script src="./app.js?v=35"></script>
+<script src="./guides.js?v=4"></script>
+<script src="./app.js?v=38"></script>
 </body>
 </html>

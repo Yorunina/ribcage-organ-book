@@ -12,7 +12,7 @@ const state = {
   slotSel: null,
 };
 
-const DATA_V = '31';
+const DATA_V = '32';
 const GROUPS = {
   nature: '自然', ender: '末影', nether: '下界', factory: '工厂', machine: '机械',
   magic: '魔法', food: '食物', infected: '感染', plants: '植物', relics: '遗物',
@@ -72,9 +72,9 @@ function icon(id, size) {
 /* ---------- boot ---------- */
 async function boot() {
   const load = (f) => fetch(`./data/${f}?v=${DATA_V}`, { cache: 'no-cache' }).then((r) => r.json());
-  const [organs, scores, cavities, invTypes, slotTypes, events, bonds, atlas] = await Promise.all([
+  const [organs, scores, cavities, invTypes, slotTypes, events, bonds, atlas, guides] = await Promise.all([
     load('organs.json'), load('scores.json'), load('cavities.json'),
-    load('inventory_types.json'), load('slot_types.json'), load('events.json'), load('bonds.json'), load('atlas.json'),
+    load('inventory_types.json'), load('slot_types.json'), load('events.json'), load('bonds.json'), load('atlas.json'), load('guides.json'),
   ]);
   Object.assign(state, { atlas, organs, scores, cavities, invTypes, slotTypes, events, bonds });
   state.bondTags = new Map();
@@ -84,6 +84,7 @@ async function boot() {
   }));
   organs.forEach((o) => state.organById.set(o.id, o));
 
+  Guides.init(guides);
   initCodex();
   initBuilder();
   initBonds();
@@ -92,9 +93,11 @@ async function boot() {
 }
 
 let optic;
-const views = ['home', 'codex', 'builder', 'bonds'];
+const views = ['home', 'codex', 'builder', 'bonds', 'guides'];
 
 function showView(view, animate = true) {
+  const route = view;
+  if (view.startsWith('guides/')) view = 'guides';
   const current = $('.view.active');
   const home = view === 'home';
   const from = $('#optic').getBoundingClientRect();
@@ -104,6 +107,9 @@ function showView(view, animate = true) {
   $$('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.view === view)));
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${view}`));
   window.scrollTo(0, 0);
+  $('#guideNotice').hidden = true;
+  if (view === 'guides') Guides.show(route);
+  if (view === 'builder') fitBoard();
   if (!current || home !== (current.id === 'view-home')) {
     optic.dock(home ? $('#homeEye') : $('#brandIcon'), animate, from);
   }
@@ -128,6 +134,7 @@ function initNavigation() {
     '#codex': `${state.organs.length} 个器官`,
     '#builder': `${Object.keys(state.invTypes).length} 种布局`,
     '#bonds': `${state.bonds.length} 组羁绊`,
+    '#guides': `${state.guides.length} 篇攻略`,
   };
   $$('.portals a').forEach((link) => {
     link.querySelector('small').textContent = descriptions[link.hash];
@@ -487,10 +494,12 @@ function initBuilder() {
   $('#picker').addEventListener('cancel', closePicker);
   $('#picker').addEventListener('click', (e) => { if (e.target.id === 'picker') closePicker(); });
   renderSlots();
-  new ResizeObserver(([entry]) => {
-    const grid = $('#slotgrid');
-    if (entry.contentRect.width && grid.offsetWidth) grid.style.zoom = Math.min(1, entry.contentRect.width / grid.offsetWidth);
-  }).observe($('.cavity'));
+  new ResizeObserver(fitBoard).observe($('.cavity'));
+}
+
+function fitBoard() {
+  const grid = $('#slotgrid'), width = $('.cavity').clientWidth;
+  if (width && grid.offsetWidth) grid.style.zoom = Math.min(1, width / grid.offsetWidth);
 }
 
 function initLibrary() {
@@ -607,13 +616,13 @@ function applyShareCode(code, reportError = false) {
     if (!code) throw new Error('分享码为空');
     const raw = JSON.parse(b64urlDecode(code));
     const data = Array.isArray(raw) ? { c: raw[0], s: raw[1] } : raw;
-    if (!data || typeof data.c !== 'string' || !state.invTypes[data.c]) throw new Error('未知槽位布局');
+    if (!data || typeof data.c !== 'string' || !Object.hasOwn(state.invTypes, data.c)) throw new Error('未知槽位布局');
     state.cavityId = data.c;
     $('#cavitySelect').value = data.c;
     state.build = {};
     state.slotSel = null;
     Object.entries(data.s || {}).forEach(([k, v]) => {
-      if (/^\d+$/.test(k) && state.organById.has(v)) state.build[k] = v;
+      if (/^(0|[1-9]\d*)$/.test(k) && Number(k) < state.invTypes[data.c].slots.length && state.organById.has(v)) state.build[k] = v;
     });
     renderSlots();
     if (reportError) $('#share').value = code;
@@ -626,7 +635,7 @@ function applyShareCode(code, reportError = false) {
 
 function restoreView(animate) {
   const hash = window.location.hash.slice(1);
-  if (views.includes(hash)) {
+  if (views.includes(hash) || hash.startsWith('guides/')) {
     showView(hash, animate);
     return;
   }
@@ -668,25 +677,33 @@ function renderSlots() {
   renderTotals();
 }
 
-function renderTotals() {
-  const c = cavity();
+function sumScores(c, build) {
   const acc = {};
   (c.baseScores || []).forEach((score) => { acc[score.id] = (acc[score.id] || 0) + Number(score.value); });
-  Object.values(state.build).forEach((id) => {
+  Object.values(build).forEach((id) => {
     const o = state.organById.get(id);
     if (o) Object.entries(o.scores).forEach(([k, v]) => { acc[k] = (acc[k] || 0) + v; });
   });
-  const rows = Object.entries(acc).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
-    .map(([k, v]) => `<div class="total-row"><span class="muted">${esc(state.scores[k]?.name || k)}</span><span>${v > 0 ? '+' : ''}${round(v)}</span></div>`).join('');
-  const filled = Object.keys(state.build).length;
-  $('#totals').innerHTML = (filled ? `<div class="total-row"><span class="muted">已放器官</span><span>${filled}</span></div>` : '') + (rows || '<span class="hint">尚未放入器官</span>');
-  renderSlotDetail();
-  renderBondEffects();
+  return acc;
 }
 
-function placedOrgans() {
+function buildTotals(c, build) {
+  const acc = sumScores(c, build);
+  const rows = Object.entries(acc).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+    .map(([k, v]) => `<div class="total-row"><span class="muted">${esc(state.scores[k]?.name || k)}</span><span>${v > 0 ? '+' : ''}${round(v)}</span></div>`).join('');
+  const filled = Object.keys(build).length;
+  return (filled ? `<div class="total-row"><span class="muted">已放器官</span><span>${filled}</span></div>` : '') + (rows || '<span class="hint">尚未放入器官</span>');
+}
+
+function renderTotals() {
+  $('#totals').innerHTML = buildTotals(cavity(), state.build);
+  renderSlotDetail();
+  $('#bondfx').innerHTML = bondEffects(state.build);
+}
+
+function placedOrgans(build) {
   const seen = new Set();
-  return Object.values(state.build).map((id) => state.organById.get(id)).filter((o) => o && !seen.has(o.id) && seen.add(o.id));
+  return Object.values(build).map((id) => state.organById.get(id)).filter((o) => o && !seen.has(o.id) && seen.add(o.id));
 }
 
 function renderSlotDetail() {
@@ -695,6 +712,10 @@ function renderSlotDetail() {
   const slot = state.slotSel;
   const o = slot == null ? null : state.organById.get(state.build[slot]);
   if (!o) { box.innerHTML = '<span class="hint">点击构筑里的器官查看效果</span>'; return; }
+  box.innerHTML = organInfo(o);
+}
+
+function organInfo(o) {
   const fx = (o.effectsResolved && o.effectsResolved.length ? o.effectsResolved : o.effects) || [];
   const activation = o.activationEffects || [];
   const slots = o.slotEffects || [];
@@ -705,12 +726,17 @@ function renderSlotDetail() {
   if (activation.length) body.push(`<div class="activation-line">槽位激活：${activation.map((entry) => renderRich(entry.text || entry)).join('<br>')}</div>`);
   if (slots.length) body.push(`<div class="slot-fx">${slots.map((text) => esc(text)).join('<br>')}</div>`);
   if (o.obtain) body.push(`<div class="obtain-line">获取：${renderRich(o.obtain)}</div>`);
-  box.innerHTML = `<div class="fx-row">${body.join('')}</div>`;
+  return `<div class="fx-row">${body.join('')}</div>`;
 }
 
-function renderBondEffects() {
+function bondCounts(build) {
   const counts = {};
-  placedOrgans().forEach((o) => (state.bondTags.get(o.id) || []).forEach((tag) => { counts[tag] = (counts[tag] || 0) + 1; }));
+  placedOrgans(build).forEach((o) => (state.bondTags.get(o.id) || []).forEach((tag) => { counts[tag] = (counts[tag] || 0) + 1; }));
+  return counts;
+}
+
+function bondEffects(build) {
+  const counts = bondCounts(build);
   const blocks = [];
   state.bonds.forEach((b) => {
     const n = counts[b.tag] || 0;
@@ -720,7 +746,7 @@ function renderBondEffects() {
     const steps = hit.map((t) => `<li><span class="step-n">${t.count} 件</span><span class="step-t">${esc(t.text.replace(/^（\d+）/, ''))}</span></li>`).join('');
     blocks.push(`<div class="fx-row"><div class="fx-name">${esc(b.name)} · ${n} 件</div><ul class="bond-steps">${steps}</ul></div>`);
   });
-  $('#bondfx').innerHTML = blocks.length ? blocks.join('') : '<span class="hint">尚未触发羁绊</span>';
+  return blocks.length ? blocks.join('') : '<span class="hint">尚未触发羁绊</span>';
 }
 
 /* ---------- picker ---------- */

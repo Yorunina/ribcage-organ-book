@@ -1,0 +1,184 @@
+[
+  {
+    "id": "ember-guard",
+    "title": "烬甲反冲",
+    "stage": "中期",
+    "tags": [
+      "近战",
+      "护甲反伤",
+      "下界探索"
+    ],
+    "summary": "站稳吃下第一击，用临时护甲反伤，再沿安全路线冲出包围。核心只用主世界和下界的器官。",
+    "body": "站稳再冲\n让近战怪从同一侧靠近。犰狳鳞甲在静止时提供护甲加成；海龟壳在受到生物攻击后给临时护甲，刺猬棘刺则按自身护甲反伤。远程怪多时先借掩体收窄来路，不要在空地上硬吃箭。\n\n把冲刺留给退路\n先看落点，再激活疣猪胃瘤。它朝视线方向冲刺，沿途按护甲值攻击非玩家生物，冷却约 10 秒。用它穿过怪群回到安全地面，不要对着岩浆湖或断崖冲。防御属性合计并不等于当时的实际护甲值。\n\n进堡垒前检查\n下界 3 件针对凋零，6 件再挡缓慢，不等于免疫火焰。野性心脏在致命伤时会衰变，触发后记得替换。",
+    "stages": [
+      {
+        "name": "反冲成型",
+        "build": [
+          "kubejs:player_27",
+          {
+            "0": "kubejs:armadillo_shell",
+            "1": "kubejs:lung",
+            "2": "kubejs:fireproof_lung",
+            "3": "kubejs:heart",
+            "4": "kubejs:wilden_heart",
+            "5": "kubejs:fireproof_heart",
+            "6": "kubejs:lung",
+            "7": "kubejs:turtle_shell",
+            "8": "kubejs:hedgehog_thorn",
+            "9": "kubejs:fireproof_rib",
+            "10": "kubejs:spleen",
+            "11": "kubejs:liver",
+            "12": "kubejs:hoglin_rumen",
+            "13": "kubejs:spine",
+            "14": "kubejs:stomach",
+            "15": "kubejs:appendix",
+            "16": "kubejs:fireproof_liver",
+            "17": "kubejs:rib",
+            "18": "kubejs:muscle",
+            "19": "kubejs:kidney",
+            "20": "kubejs:intestine",
+            "21": "kubejs:wolf_fang",
+            "22": "kubejs:horse_tendon",
+            "23": "kubejs:fireproof_muscle",
+            "24": "kubejs:intestine",
+            "25": "kubejs:kidney",
+            "26": "kubejs:fireproof_kidney"
+          }
+        ],
+        "core": [
+          "kubejs:turtle_shell",
+          "kubejs:hedgehog_thorn",
+          "kubejs:hoglin_rumen",
+          "kubejs:armadillo_shell"
+        ],
+        "alternatives": [
+          {
+            "from": "kubejs:wilden_heart",
+            "to": "kubejs:animal_heart"
+          },
+          {
+            "from": "kubejs:horse_tendon",
+            "to": "kubejs:muscle"
+          }
+        ],
+        "notes": "适合已经能稳定探索下界的玩家。先装好护甲，再看胸腔面板。别为了堆反伤拆掉基础的肺、肾脏和脊柱。"
+      },
+      {
+        "name": "入门过渡",
+        "build": [
+          "kubejs:player_27",
+          {
+            "0": "kubejs:rib",
+            "1": "kubejs:lung",
+            "2": "kubejs:fireproof_lung",
+            "3": "kubejs:heart",
+            "4": "kubejs:animal_heart",
+            "5": "kubejs:fireproof_heart",
+            "6": "kubejs:lung",
+            "7": "kubejs:turtle_shell",
+            "8": "kubejs:rib",
+            "9": "kubejs:fireproof_rib",
+            "10": "kubejs:spleen",
+            "11": "kubejs:liver",
+            "12": "kubejs:hoglin_rumen",
+            "13": "kubejs:spine",
+            "14": "kubejs:stomach",
+            "15": "kubejs:appendix",
+            "17": "kubejs:rib",
+            "18": "kubejs:muscle",
+            "19": "kubejs:kidney",
+            "20": "kubejs:intestine",
+            "21": "kubejs:wolf_fang",
+            "23": "kubejs:muscle",
+            "24": "kubejs:intestine",
+            "25": "kubejs:kidney"
+          }
+        ],
+        "core": [
+          "kubejs:turtle_shell",
+          "kubejs:hoglin_rumen"
+        ],
+        "alternatives": [
+          {
+            "from": "kubejs:animal_heart",
+            "to": "kubejs:heart"
+          }
+        ],
+        "notes": "刚换叁型时先用肋骨补空位。抗火肺、抗火心脏、抗火肋骨先凑出三种下界器官，再找疣猪胃瘤做位移。此时还没有反伤，不要主动挨打。"
+      }
+    ],
+    "format": "ribbuild",
+    "schema": 1,
+    "author": "Neo",
+    "official": true,
+    "version": "图鉴快照 60e566b",
+    "origin": "",
+    "profile": "",
+    "cover": ""
+  },
+  {
+    "id": "bloomheart",
+    "title": "龙血花园",
+    "stage": "后期",
+    "tags": [
+      "植物",
+      "持续伤害",
+      "龙血"
+    ],
+    "summary": "把活肉莓果留在普通槽，让生命上限参与毒素伤害。再用九种植物和六种末影器官，兼顾持续输出与闪避。",
+    "body": "三格丰饶怎么分\n从左到右依次放活肉玫瑰肝、灯笼胃和活肉向日葵。玫瑰肝负责施加活肉毒素，向日葵有足够耐久时负责延长效果。普通槽里的活肉莓果让伤害参考生命上限；如果把它挪进丰饶槽，计算就会改看护甲。\n\n先蓄力，再换目标\n先用完全充能的攻击让灯笼胃回满耐久，再用重击给目标挂上腐败毒素。后续更强的一击可以配合百合肺叶提升层数。优先解决带腐败毒素的小怪，让绯红脑把毒素传给附近敌人。只有单个目标时，不要等扩散，继续压血线。\n\n更换前先数种类\n植物九件档额外增加光合作用，三件和六件档再按光合作用提高攻击力、生命上限。两枚龙血肺叶只算一种末影器官，拆掉任一独有的龙血部件都会掉出六件闪避档。没有龙血心脏时可暂用普通心脏，但会失去吐息和六件档。",
+    "stages": [
+      {
+        "name": "双毒共生",
+        "build": [
+          "kubejs:plant",
+          {
+            "0": "kubejs:dragon_blood_rib",
+            "1": "kubejs:dragon_blood_lung",
+            "2": "kubejs:crimson_brain",
+            "3": "kubejs:lily_pad_lung",
+            "4": "kubejs:vita_berry",
+            "5": "kubejs:hop_kidney",
+            "6": "kubejs:vita_rose_liver",
+            "7": "kubejs:pitcher_stomach",
+            "8": "kubejs:vita_sunflower",
+            "9": "kubejs:dragon_blood_muscle",
+            "10": "kubejs:twisting_weeping_intestine",
+            "11": "kubejs:cherry_bone",
+            "13": "kubejs:dragon_blood_heart",
+            "14": "kubejs:dragon_blood_kidney",
+            "15": "kubejs:spleen",
+            "16": "kubejs:dragon_blood_lung",
+            "17": "kubejs:dragon_blood_intestine"
+          }
+        ],
+        "core": [
+          "kubejs:vita_rose_liver",
+          "kubejs:vita_berry",
+          "kubejs:vita_sunflower",
+          "kubejs:pitcher_stomach",
+          "kubejs:crimson_brain"
+        ],
+        "alternatives": [
+          {
+            "from": "kubejs:dragon_blood_heart",
+            "to": "kubejs:heart"
+          },
+          {
+            "from": "kubejs:dragon_blood_lung",
+            "to": "kubejs:lung"
+          }
+        ],
+        "notes": "右侧结实槽留空。先从肝草、梅肾蘑、灵笼果和扭盖菌收获关键器官，再用龙血部件补齐属性。丰饶槽增益与战斗触发效果不计入静态合计。"
+      }
+    ],
+    "format": "ribbuild",
+    "schema": 1,
+    "author": "Neo",
+    "official": true,
+    "version": "图鉴快照 60e566b",
+    "origin": "",
+    "profile": "",
+    "cover": ""
+  }
+]
