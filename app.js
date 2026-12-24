@@ -485,8 +485,7 @@ function initBuilder() {
   $('#cavitySelect').addEventListener('change', (e) => { state.cavityId = e.target.value; state.build = {}; state.slotSel = null; renderSlots(); });
   $('#fillDefault').addEventListener('click', () => { state.build = {}; state.slotSel = null; cavity().defaultOrgans.forEach((d) => { if (state.organById.has(d.item)) state.build[d.pos] = d.item; }); renderSlots(); });
   $('#clearBuild').addEventListener('click', () => { state.build = {}; state.slotSel = null; renderSlots(); });
-  $('#exportBtn').addEventListener('click', () => { $('#share').value = b64urlEncode(JSON.stringify([state.cavityId, state.build])); });
-  $('#importBtn').addEventListener('click', () => { applyShareCode($('#share').value.trim(), true); });
+  Tickets.init();
   initLibrary();
   $('#pickList').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; state.build[state.pickSlot] = c.dataset.id; closePicker(); renderSlots(); });
   $('#pickQ').addEventListener('input', renderPickList);
@@ -611,26 +610,29 @@ function clearDropStates() { $$('.slot.drop-target').forEach((x) => x.classList.
 const b64urlEncode = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64urlDecode = (s) => { const p = s.replace(/-/g, '+').replace(/_/g, '/'); return decodeURIComponent(escape(atob(p + '='.repeat((4 - (p.length % 4)) % 4)))); };
 
-function applyShareCode(code, reportError = false) {
-  try {
-    if (!code) throw new Error('分享码为空');
-    const raw = JSON.parse(b64urlDecode(code));
-    const data = Array.isArray(raw) ? { c: raw[0], s: raw[1] } : raw;
-    if (!data || typeof data.c !== 'string' || !Object.hasOwn(state.invTypes, data.c)) throw new Error('未知槽位布局');
-    state.cavityId = data.c;
-    $('#cavitySelect').value = data.c;
-    state.build = {};
-    state.slotSel = null;
-    Object.entries(data.s || {}).forEach(([k, v]) => {
-      if (/^(0|[1-9]\d*)$/.test(k) && Number(k) < state.invTypes[data.c].slots.length && state.organById.has(v)) state.build[k] = v;
-    });
-    renderSlots();
-    if (reportError) $('#share').value = code;
-    return true;
-  } catch (err) {
-    if (reportError) $('#share').value = '分享码无效：' + err.message;
-    return false;
+function readShareCode(code, strict = false) {
+  if (!code || code.length > 32768) throw new Error('分享数据无效');
+  const raw = JSON.parse(b64urlDecode(code));
+  const data = Array.isArray(raw) ? { c: raw[0], s: raw[1] } : raw;
+  if (!data || typeof data.c !== 'string' || !Object.hasOwn(state.invTypes, data.c)) throw new Error('未知胸腔布局');
+  if (!data.s || typeof data.s !== 'object' || Array.isArray(data.s)) throw new Error('无效的槽位数据');
+  const slots = {}, size = state.invTypes[data.c].slots.length;
+  for (const [k, v] of Object.entries(data.s)) {
+    if (/^(0|[1-9]\d*)$/.test(k) && Number(k) < size && state.organById.has(v)) slots[k] = v;
+    else if (strict) throw new Error('票中有不兼容的器官或槽位，请核对图鉴版本');
   }
+  if (strict && !Object.keys(slots).length) throw new Error('票中没有器官');
+  return [data.c, slots];
+}
+
+function applyShareCode(code, strict = false) {
+  let build;
+  try { build = readShareCode(code, strict); } catch { return false; }
+  [state.cavityId, state.build] = build;
+  $('#cavitySelect').value = state.cavityId;
+  state.slotSel = null;
+  renderSlots();
+  return true;
 }
 
 function restoreView(animate) {
@@ -640,7 +642,12 @@ function restoreView(animate) {
     return;
   }
   const code = hash.startsWith('share=') ? hash.slice(6) : new URLSearchParams(location.search).get('share');
-  showView(code && applyShareCode(code) ? 'builder' : 'home', animate);
+  if (code?.startsWith('t1.')) {
+    const source = location.href;
+    Tickets.unpack(code).then(value => {
+      if (location.href === source) showView(applyShareCode(value,true) ? 'builder' : 'home',animate);
+    }).catch(() => { if (location.href === source) showView('home',animate); });
+  } else showView(code && applyShareCode(code) ? 'builder' : 'home', animate);
 }
 
 function renderSlots() {

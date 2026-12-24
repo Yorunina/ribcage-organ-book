@@ -7,7 +7,7 @@
 <meta name="description" content="No Flesh Within Chest 2 · RibCage Organ Book">
 <link rel="icon" href="./optic.png">
 <link rel="preload" as="image" href="./mc/gui/kubejs_player_17.png?v=30">
-<link rel="stylesheet" href="./style.css?v=44">
+<link rel="stylesheet" href="./style.css?v=46">
 </head>
 <body class="loading">
 <p id="loading" role="status">正在载入图鉴…</p>
@@ -158,13 +158,17 @@
           <div class="remove-zone" id="removeZone">拖到此处移除</div>
         </div>
         <p class="hint" id="cavityHint"></p>
-        <section class="share-panel">
-          <div class="guide-launch"><h3>分享码</h3><button class="btn" id="writeBuild">编写攻略</button></div>
-          <div class="share-actions">
-            <textarea id="share" rows="2" aria-label="分享码" placeholder="导出后复制，或粘贴分享码导入"></textarea>
-            <button class="btn primary" id="exportBtn">导出</button>
-            <button class="btn" id="importBtn">导入</button>
+        <section class="share-panel" aria-labelledby="shareLabel">
+          <div class="guide-launch"><h3 id="shareLabel">构筑票</h3><button class="btn" id="writeBuild">编写攻略</button></div>
+          <div class="ticket-actions">
+            <button type="button" id="ticketDrop" aria-describedby="ticketResult">
+              <svg viewBox="0 0 32 24" width="32" height="24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4 1h24v3h-2v3h2v8H4V7h2V4H4zm2 2v1h2v3H6v6h20V8h-2V4h2V3z"/><path d="M19 4h2v2h-2zm0 4h2v3h-2zM1 17h8v2H3v2h26v-2h-6v-2h8v6H1zM11 6h5v2h-5zm0 3h3v2h-3zm4 6h2v2h3v1h-2v2h-4v-2h-2v-1h3z"/></svg>
+              <span><b>投入构筑票</b><small>拖入、粘贴或点此选图</small></span>
+            </button>
+            <input type="file" id="ticketFile" accept="image/png,image/jpeg,image/webp" hidden>
+            <button type="button" class="btn primary" id="ticketExport">导出构筑票</button>
           </div>
+          <p id="ticketResult" role="status" aria-live="polite"></p>
         </section>
       </section>
       <aside class="builder-side">
@@ -187,8 +191,21 @@
   </section>
   <section class="view" id="view-guides" aria-label="构筑攻略"></section>
 </main>
+<dialog id="ticketDialog" aria-labelledby="ticketLabel">
+  <header><div><h2 id="ticketLabel">导出构筑票</h2><p id="ticketStage"></p></div>
+    <button id="ticketClose" type="button" aria-label="关闭预览">✕</button>
+  </header>
+  <div class="ticket-paper"><img id="ticketPreview" alt="构筑票预览"></div>
+  <div class="ticket-fields">
+    <label>构筑名称<input id="ticketTitle" type="text" maxlength="44" autocomplete="off"></label>
+    <label>英文副标题<input id="ticketEnglish" type="text" maxlength="32" autocomplete="off"></label>
+    <label>署名<input id="ticketAuthor" type="text" maxlength="32" autocomplete="off"></label>
+  </div>
+  <footer><p id="ticketHint" role="status"></p><a class="btn primary" id="ticketSave" download>保存 PNG 票图</a></footer>
+</dialog>
 <input type="file" id="guideFile" accept=".ribbuild,application/json" hidden>
 <div id="guideNotice" role="status" hidden></div>
+<div id="ticketNotice" role="status" hidden></div>
 
 <div class="scrim" id="scrim"></div>
 
@@ -201,7 +218,10 @@
 </div></dialog>
 
 <script src="./optic.js?v=6"></script>
-<script src="./guides.js?v=4"></script>
-<script src="./app.js?v=39"></script>
+<script src="./vendor/qrcode.js?v=1"></script>
+<script src="./vendor/jsQR.js?v=1"></script>
+<script src="./tickets.js?v=4"></script>
+<script src="./guides.js?v=5"></script>
+<script src="./app.js?v=40"></script>
 </body>
 </html>

@@ -349,8 +349,8 @@ const Guides = (() => {
           ${s.core.length ? coreSwitch() : ''}
         </div>
         <div class="guide-mount">${board(s)}</div>
-        <div class="guide-actions board-actions">${act('load','在构筑器中打开','btn primary')}${act('copy','复制分享码')}</div>
-        <textarea hidden id="guideCode" aria-label="分享码" readonly rows="3"></textarea>
+        <div class="guide-actions board-actions">${act('load','在构筑器中打开','btn primary')}${act('ticket','导出构筑票')}</div>
+
         </section>
         <section class="guide-text">${s.notes ? `<h3>${esc(s.name)}</h3><p>${prose(s.notes,s)}</p>` : ''}
         ${s.core.length ? `<h3>核心器官</h3><div class="organ-links">${s.core.map(organLink).join('')}</div>`:''}
@@ -390,17 +390,12 @@ const Guides = (() => {
       case 'like': toggleLike(element); break;
       case 'reset': Object.assign(filter,{q:'',tag:'',stage:'',liked:false}); list(); break;
       case 'organ': openOrgan(element.dataset.organ); break;
-      case 'copy': {
-        const value = b64urlEncode(JSON.stringify(current.stages[step].build));
-        try { await navigator.clipboard.writeText(value); notice('已复制当前阶段的分享码'); }
-        catch { const box=$('#guideCode');box.hidden=false;box.value=value;box.select();notice('请手动复制下方分享码'); }
-        break;
-      }
+      case 'ticket': Tickets.open(current, step); break;
       case 'load': {
         const build = current.stages[step].build;
         if (Object.keys(state.build).length && !confirm('要用这套配置替换构筑器中的现有器官吗？')) return;
         const code = b64urlEncode(JSON.stringify(build));
-        if (applyShareCode(code)) { $('#share').value=code; navigate('builder'); }
+        if (applyShareCode(code)) navigate('builder');
         break;
       }
       default: return authorAction(name,element);
