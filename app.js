@@ -12,7 +12,7 @@ const state = {
   slotSel: null,
 };
 
-const DATA_V = '32';
+const DATA_V = '33';
 const GROUPS = {
   nature: '自然', ender: '末影', nether: '下界', factory: '工厂', machine: '机械',
   magic: '魔法', food: '食物', infected: '感染', plants: '植物', relics: '遗物',

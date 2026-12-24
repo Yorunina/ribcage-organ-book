@@ -180,5 +180,57 @@
     "origin": "",
     "profile": "",
     "cover": ""
+  },
+  {
+    "id": "transdimensional-plant",
+    "format": "ribbuild",
+    "schema": 1,
+    "title": "超维植物",
+    "author": "希希的握力计",
+    "version": "1.2",
+    "summary": "后期恶腐蚀毒构筑：先叠毒，再用加压机械臂抬高毒伤；血晶工厂和虹彩反应炉提供生命值，配合奇美拉的心脏保命。",
+    "stage": "后期",
+    "tags": [
+      "植物",
+      "超维"
+    ],
+    "origin": "https://www.bilibili.com/opus/1239942064636952583?from=bilipc_search",
+    "profile": "https://space.bilibili.com/107170000?spm_id_from=333.1369.opus.module_author_avatar.click",
+    "body": "按作者原帖，先用武器攻击，让灯笼胃施加恶腐蚀毒，再靠连续攻击和百合肺叶叠到 5 层。随后主动使用加压机械臂，打出一次强化攻击来抬高毒的基础伤害，再持续攻击触发爆发。\n成型成本主要在血晶工厂的产线和植物器官的培养。产线蓝图和操作细节见原帖。\n投稿文件标注 1.2，原帖实战描述为 1.1；上述手法以原帖为依据，未在 1.2 实测。",
+    "cover": "",
+    "stages": [
+      {
+        "name": "主要配置",
+        "build": [
+          "kubejs:transdimensional_plant",
+          {
+            "0": "kubejs:drygmy_star_gem",
+            "1": "kubejs:furnace_core",
+            "2": "kubejs:cindaria_umbrella",
+            "3": "kubejs:axolotl_gill",
+            "4": "kubejs:axolotl_gill",
+            "8": "kubejs:pressurized_arm",
+            "9": "kubejs:pure_color_reaction",
+            "10": "kubejs:blood_crystal_factory",
+            "11": "kubejs:pitcher_stomach",
+            "12": "kubejs:twisting_weeping_intestine",
+            "13": "kubejs:lily_pad_lung",
+            "14": "kubejs:bison_horn",
+            "15": "kubejs:chimera_heart"
+          }
+        ],
+        "core": [
+          "kubejs:furnace_core",
+          "kubejs:pressurized_arm",
+          "kubejs:pure_color_reaction",
+          "kubejs:blood_crystal_factory",
+          "kubejs:pitcher_stomach",
+          "kubejs:lily_pad_lung",
+          "kubejs:chimera_heart"
+        ],
+        "alternatives": [],
+        "notes": "保留投稿原件的全部槽位与空位；核心标注按原帖对叠毒、抬毒伤和生存的说明整理。"
+      }
+    ]
   }
 ]
