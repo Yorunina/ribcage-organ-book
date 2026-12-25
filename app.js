@@ -6,13 +6,13 @@ const state = {
   organById: new Map(),
   filters: { q: '', group: '', rank: '', event: '', score: '' },
   cavityId: 'kubejs:player_17',
-  build: {},
+  build: {}, rolls: {},
   selected: null,
   pickSlot: null,
   slotSel: null,
 };
 
-const DATA_V = '33';
+const DATA_V = '34';
 const GROUPS = {
   nature: '自然', ender: '末影', nether: '下界', factory: '工厂', machine: '机械',
   magic: '魔法', food: '食物', infected: '感染', plants: '植物', relics: '遗物',
@@ -56,6 +56,7 @@ function colorize(text) {
 }
 
 function icon(id, size) {
+  if (Special.is(id)) return `<img class="ico direct-ico direct-raw" src="./icons/items/${id.kind}.png" width="${size}" height="${size}" alt="">`;
   const organ = state.organById.get(id);
   const direct = organ?.textureUrl || organ?.texture;
   if (direct) {
@@ -102,6 +103,8 @@ function showView(view, animate = true) {
   const home = view === 'home';
   const from = $('#optic').getBoundingClientRect();
   if ($('#picker').open) closePicker();
+  if ($('#itemDialog').open) $('#itemDialog').close();
+  if ($('#rollDialog').open) $('#rollDialog').close();
   $('#refine').hidePopover?.();
   closeDrawers();
   $$('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.view === view)));
@@ -258,7 +261,7 @@ function initCodex() {
     return `<button class="chip" data-g="${esc(g)}" aria-pressed="${!g}">${mark}<span>${esc(GROUPS[g] || g || '全部器官')}</span><small>${members.length}</small></button>`;
   }).join('');
 
-  const ranks = [...new Set(state.organs.map((o) => o.rank))].sort((a, b) => a - b);
+  const ranks = [...new Set(state.organs.filter(o=>!o.rollKeys).map((o) => o.rank))].sort((a, b) => a - b);
   $('#ranks').innerHTML = ranks.map((r) =>
     `<button class="chip" data-r="${r}" aria-pressed="false">R${r}</button>`).join('');
 
@@ -266,7 +269,7 @@ function initCodex() {
   $('#eventFilter').innerHTML = '<option value="">全部事件</option>' +
     evs.map(([k, v]) => `<option value="${k}">${esc(v.name)} · ${v.organs.length}</option>`).join('');
 
-  const scoreIds = [...new Set(state.organs.flatMap((o) => Object.keys(o.scores)))].sort();
+  const scoreIds = [...new Set(state.organs.flatMap((o) => o.rollKeys || Object.keys(o.scores)))].sort();
   $('#scoreFilter').innerHTML = '<option value="">全部属性</option>' +
     scoreIds.map((s) => `<option value="${s}">${esc(state.scores[s]?.name || s)}</option>`).join('');
 
@@ -311,7 +314,7 @@ function matched() {
     if (f.group && o.group !== f.group) return false;
     if (f.rank !== '' && String(o.rank) !== f.rank) return false;
     if (f.event && !o.events.some((e) => e.event === f.event)) return false;
-    if (f.score && !(f.score in o.scores)) return false;
+    if (f.score && !(f.score in o.scores) && !o.rollKeys?.includes(f.score)) return false;
     if (f.q) {
       const hay = (o.name + ' ' + o.id + ' ' + o.effects.join(' ') + ' ' + o.flavor.join(' ')).toLowerCase();
       if (!hay.includes(f.q)) return false;
@@ -358,7 +361,7 @@ function renderGrid() {
           <span class="card-art">${icon(o.id, 64)}</span>
           <span class="card-body">
             <span class="n">${esc(o.name)}</span>
-            <span class="g"><i class="rank-dot"></i>R${o.rank}</span>
+            <span class="g"><i class="rank-dot"></i>${o.rollKeys ? '可填数值' : 'R'+o.rank}</span>
           </span>
         </button>`).join('')}</div>
     </section>`).join('');
@@ -375,12 +378,12 @@ function showDetail(id) {
     c.setAttribute('aria-pressed', String(c.dataset.id === id));
   });
 
-  const scoreRows = Object.entries(o.scores).map(([k, v]) => {
+  const scoreRows = o.rollKeys ? `<p class="hint">${esc(Cultured.explain(o))}</p>` : Object.entries(o.scores).map(([k, v]) => {
     const s = state.scores[k] || {};
     return `<div class="score-row"><span title="${esc(s.desc || '')}">${esc(s.name || k)}</span><b>${v > 0 ? '+' : ''}${v}</b></div>`;
   }).join('');
 
-  const effects = (o.effectsResolved && o.effectsResolved.length ? o.effectsResolved : o.effects) || [];
+  const effects = Special.effects(o);
   const evTags = o.events.map((e) =>
     `<span class="tag">${esc(state.events[e.event]?.name || e.event)}${e.mode === 'only' ? ' · 仅' : ''}</span>`).join('');
   const activation = (o.activationEffects || []).map((entry) =>
@@ -397,7 +400,7 @@ function showDetail(id) {
         </div>
       </div>
       <div class="d-tags">
-        <span class="tag r${o.rank}">R${o.rank}</span>
+        <span class="tag r${o.rank}">${o.rollKeys ? '可填数值' : 'R'+o.rank}</span>
         <span class="tag">${GROUPS[o.group] || o.group}</span>
         ${o.canSpawn ? '<span class="tag">可自然刷出</span>' : ''}
       </div>
@@ -478,16 +481,31 @@ const cavity = () => state.invTypes[state.cavityId] || state.invTypes['kubejs:pl
 
 const dragState = { active: false, moved: false, suppressClick: false, source: null, id: null, slot: null, x: 0, y: 0, ghost: null, pointerType: '', move: null, up: null };
 
+function setSlot(pos, id, values) {
+  if (id) state.build[pos]=id; else delete state.build[pos];
+  if (values) state.rolls[pos]=values; else delete state.rolls[pos];
+}
+function placeOrgan(pos, id, editing = false) {
+  function apply(values) {
+    setSlot(pos,id,values);
+    state.slotSel=pos;
+    renderSlots();
+  }
+  if (state.organById.get(id)?.rollKeys) Cultured.open(id,pos,editing ? state.rolls[pos] : null,apply);
+  else apply();
+}
+
 function initBuilder() {
   const list = Object.values(state.invTypes).sort((a, b) => b.slots.length - a.slots.length || a.id.localeCompare(b.id));
   $('#cavitySelect').innerHTML = list.map((t) => `<option value="${t.id}">${esc(t.name)}${t.usedBy.length ? ` · ${t.usedBy.length} 种胸腔` : ''}</option>`).join('');
   $('#cavitySelect').value = state.cavityId;
-  $('#cavitySelect').addEventListener('change', (e) => { state.cavityId = e.target.value; state.build = {}; state.slotSel = null; renderSlots(); });
-  $('#fillDefault').addEventListener('click', () => { state.build = {}; state.slotSel = null; cavity().defaultOrgans.forEach((d) => { if (state.organById.has(d.item)) state.build[d.pos] = d.item; }); renderSlots(); });
-  $('#clearBuild').addEventListener('click', () => { state.build = {}; state.slotSel = null; renderSlots(); });
+  $('#cavitySelect').addEventListener('change', (e) => { state.cavityId = e.target.value; state.build = {}; state.rolls = {}; state.slotSel = null; renderSlots(); });
+  $('#fillDefault').addEventListener('click', () => { state.build = {}; state.rolls = {}; state.slotSel = null; cavity().defaultOrgans.forEach((d) => { if (state.organById.has(d.item)) state.build[d.pos] = d.item; }); renderSlots(); });
+  $('#clearBuild').addEventListener('click', () => { state.build = {}; state.rolls = {}; state.slotSel = null; renderSlots(); });
+  ItemUI.init();
   Tickets.init();
   initLibrary();
-  $('#pickList').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; state.build[state.pickSlot] = c.dataset.id; closePicker(); renderSlots(); });
+  $('#pickList').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; const pos=state.pickSlot; closePicker(); placeOrgan(pos,c.dataset.id); });
   $('#pickQ').addEventListener('input', renderPickList);
   $('#pickClear').addEventListener('click', closePicker);
   $('#picker').addEventListener('cancel', closePicker);
@@ -512,8 +530,13 @@ function initLibrary() {
     if (dragState.moved || (e.detail && dragState.suppressClick)) { dragState.suppressClick = false; return; }
     const card = e.target.closest('.library-card');
     if (!card) return;
-    const first = cavity().slots.findIndex((_, i) => !state.build[i]);
-    if (first >= 0) { state.build[first] = card.dataset.id; renderSlots(); }
+    const layout=cavity();
+    const preferred = { 'kubejs:king_of_stomach':'gula_slot', 'kubejs:beer_gland':'digest_slot', 'kubejs:sweets_gland':'digest_slot' }[card.dataset.id];
+    const free=type=>layout.slots.findIndex((slot,i)=>!state.build[i] && slot.type===type);
+    const auto = preferred && free(preferred)>=0 ? free(preferred) : layout.slots.findIndex((slot,i)=>!state.build[i] && (!slot.type || slot.type==='default'));
+    const first = layout.id==='kubejs:gula' ? auto : layout.slots.findIndex((_, i) => !state.build[i]);
+    if (first >= 0) placeOrgan(first,card.dataset.id);
+    else if (layout.id==='kubejs:gula') $('#cavityHint').textContent='没有合适的空位，请手动选择槽位。';
   });
   renderLibrary();
 }
@@ -525,7 +548,7 @@ function renderLibrary() {
   const list = state.organs.filter((o) => (!group || o.group === group) && (!q || `${o.name} ${o.id} ${o.path}`.toLowerCase().includes(q)))
     .sort((a, b) => (order === 'asc' ? a.rank - b.rank : b.rank - a.rank) || a.name.localeCompare(b.name, 'zh-CN'));
   $('#libraryCount').textContent = list.length;
-  $('#libraryList').innerHTML = list.length ? list.map((o) => `<button class="library-card rank-${o.rank}" data-id="${esc(o.id)}" type="button">${icon(o.id, 28)}<span class="library-card-body"><b>${esc(o.name)}</b><small><i class="rank-dot"></i>${esc(GROUPS[o.group] || o.group)} · R${o.rank}</small></span></button>`).join('') : '<p class="hint">没有匹配的器官</p>';
+  $('#libraryList').innerHTML = list.length ? list.map((o) => `<button class="library-card rank-${o.rank}" data-id="${esc(o.id)}" type="button">${icon(o.id, 28)}<span class="library-card-body"><b>${esc(o.name)}</b><small><i class="rank-dot"></i>${esc(GROUPS[o.group] || o.group)} · ${o.rollKeys ? '可填数值' : 'R'+o.rank}</small></span></button>`).join('') : '<p class="hint">没有匹配的器官</p>';
 }
 
 function onDragStart(e) {
@@ -594,13 +617,17 @@ function onDragEnd(e, element, move, up) {
   if (moved) {
     dragState.suppressClick = true;
     if (remove || (source === 'slot' && !target)) {
-      if (source === 'slot') delete state.build[from];
+      if (source === 'slot') setSlot(from,null);
     } else if (target) {
       const to = Number(target.dataset.i);
-      if (source === 'slot') { const old = state.build[to]; state.build[to] = dragState.id; if (old) state.build[from] = old; else delete state.build[from]; }
-      else state.build[to] = dragState.id;
+      if (source === 'slot') {
+        const old=state.build[to], values=state.rolls[to];
+        setSlot(to,dragState.id,state.rolls[from]);
+        setSlot(from,old,values);
+        state.slotSel=to;
+      } else placeOrgan(to,dragState.id);
     }
-    renderSlots();
+    if (source==='slot') renderSlots();
   }
   dragState.active = false; dragState.moved = false; dragState.source = null; dragState.id = null; dragState.slot = null; dragState.pointerType = ''; dragState.move = null; dragState.up = null;
 }
@@ -611,24 +638,29 @@ const b64urlEncode = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g,
 const b64urlDecode = (s) => { const p = s.replace(/-/g, '+').replace(/_/g, '/'); return decodeURIComponent(escape(atob(p + '='.repeat((4 - (p.length % 4)) % 4)))); };
 
 function readShareCode(code, strict = false) {
-  if (!code || code.length > 32768) throw new Error('分享数据无效');
+  if (!code || code.length > 131072) throw new Error('分享数据无效');
   const raw = JSON.parse(b64urlDecode(code));
   const data = Array.isArray(raw) ? { c: raw[0], s: raw[1] } : raw;
   if (!data || typeof data.c !== 'string' || !Object.hasOwn(state.invTypes, data.c)) throw new Error('未知胸腔布局');
   if (!data.s || typeof data.s !== 'object' || Array.isArray(data.s)) throw new Error('无效的槽位数据');
   const slots = {}, size = state.invTypes[data.c].slots.length;
   for (const [k, v] of Object.entries(data.s)) {
-    if (/^(0|[1-9]\d*)$/.test(k) && Number(k) < size && state.organById.has(v)) slots[k] = v;
+    const valid=/^(0|[1-9]\d*)$/.test(k) && Number(k)<size;
+    if (Special.is(v)) {
+      if (!valid) throw Error('物品位置无效');
+      slots[k]=Special.check(v);
+    } else if (valid && state.organById.has(v)) slots[k]=v;
     else if (strict) throw new Error('票中有不兼容的器官或槽位，请核对图鉴版本');
   }
+  if (Array.isArray(raw) && raw.length>3) throw new Error('未知构筑版本');
   if (strict && !Object.keys(slots).length) throw new Error('票中没有器官');
-  return [data.c, slots];
+  return Cultured.pack(data.c, slots, Array.isArray(raw) ? raw[2] : undefined);
 }
 
 function applyShareCode(code, strict = false) {
   let build;
   try { build = readShareCode(code, strict); } catch { return false; }
-  [state.cavityId, state.build] = build;
+  [state.cavityId, state.build, state.rolls = {}] = build;
   $('#cavitySelect').value = state.cavityId;
   state.slotSel = null;
   renderSlots();
@@ -642,7 +674,7 @@ function restoreView(animate) {
     return;
   }
   const code = hash.startsWith('share=') ? hash.slice(6) : new URLSearchParams(location.search).get('share');
-  if (code?.startsWith('t1.')) {
+  if (/^t[123]\./.test(code)) {
     const source = location.href;
     Tickets.unpack(code).then(value => {
       if (location.href === source) showView(applyShareCode(value,true) ? 'builder' : 'home',animate);
@@ -658,14 +690,22 @@ function renderSlots() {
   grid.style.height = `${Math.round(bgH * k)}px`;
   grid.style.zoom = Math.min(1, ($('.cavity').clientWidth || 620) / (bgW * k));
   if (it.bg) { grid.classList.add('has-bg'); grid.style.backgroundImage = `url("./${it.bg}?v=${DATA_V}")`; grid.style.backgroundSize = `${Math.round((it.texW || bgW) * k)}px ${Math.round((it.texH || bgH) * k)}px`; grid.style.backgroundPosition = '0 0'; } else { grid.classList.remove('has-bg'); grid.style.backgroundImage = ''; }
+  const meal=Special.evaluate(it,state.build);
   const typeNumbers = {};
   grid.innerHTML = slots.map((s, i) => {
     const organId = state.build[i]; const o = organId ? state.organById.get(organId) : null;
     const style = `left:${Math.round(s.x * k)}px;top:${Math.round(s.y * k)}px;width:${size}px;height:${size}px`;
     const typeInfo = s.type ? state.slotTypes[s.type] : null;
     const typeNo = s.type ? (typeNumbers[s.type] = (typeNumbers[s.type] || 0) + 1) : 0;
-    const tip = typeInfo ? [typeInfo.name?.replace('%s', String(typeNo)), typeInfo.desc].filter(Boolean).join('\n') : '';
-    const selCls = o && i === state.slotSel ? ' selected' : '';
+    const slotTip = typeInfo ? [typeInfo.name?.replace('%s', String(typeNo)), typeInfo.desc].filter(Boolean).join('\n') : '';
+    const item=Special.is(organId) ? organId : null;
+    const info=meal.slots[i];
+    const tip = [slotTip,item ? ItemUI.tip(item,info) : '',  state.rolls[i] ? o.name+' · '+Cultured.format(state.rolls[i]) : ''].filter(Boolean).join('\n');
+    const selCls = organId && i === state.slotSel ? ' selected' : '';
+    if (item) {
+      const extra=item.kind==='item'?'':' food-cell'+(info.active || meal.king<0 ? '' : ' food-inactive')+(info.reason.startsWith('同种')?' food-duplicate':'');
+      return `<div class="slot slot-tip special-cell${extra}${selCls}" data-i="${i}" style="${style}" tabindex="0" aria-label="${esc(tip)}" data-tip="${esc(tip)}">${icon(item,size)}</div>`;
+    }
     const tipAttrs = tip ? ` class="slot ${o ? '' : 'empty'}${selCls} slot-tip" tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(tip.replace(/\n/g, ' '))}"` : ` class="slot ${o ? '' : 'empty'}${selCls}"`;
     return `<div${tipAttrs} data-i="${i}" style="${style}">${o ? icon(o.id, size) : ''}</div>`;
   }).join('');
@@ -676,34 +716,42 @@ function renderSlots() {
     if (state.build[i]) { state.slotSel = i; renderSlots(); return; }
     openPicker(i);
   };
-  grid.oncontextmenu = (e) => { const el = e.target.closest('.slot'); if (!el) return; e.preventDefault(); delete state.build[Number(el.dataset.i)]; renderSlots(); };
-  grid.ondblclick = (e) => { const el = e.target.closest('.slot'); if (el && state.build[Number(el.dataset.i)]) { delete state.build[Number(el.dataset.i)]; renderSlots(); } };
+  grid.oncontextmenu = (e) => { const el = e.target.closest('.slot'); if (!el) return; e.preventDefault(); setSlot(Number(el.dataset.i),null); renderSlots(); };
+  grid.ondblclick = (e) => { const el = e.target.closest('.slot'); if (el && state.build[Number(el.dataset.i)]) { setSlot(Number(el.dataset.i),null); renderSlots(); } };
   const defaults = it.defaultOrgans.length;
   $('#fillDefault').disabled = !defaults;
-  $('#cavityHint').textContent = `已放入 ${Object.keys(state.build).length} / ${slots.length} 件器官 · ${defaults ? `默认 ${defaults} 件` : '该布局没有默认器官'}`;
+  $('#cavityHint').textContent = `已占 ${Object.keys(state.build).length} / ${slots.length} 格 · ${Special.describe(state.build)} · ${defaults ? `默认 ${defaults} 件` : '该布局没有默认器官'}`;
   renderTotals();
 }
 
-function sumScores(c, build) {
+function sumScores(c, build, rolls = {}) {
   const acc = {};
   (c.baseScores || []).forEach((score) => { acc[score.id] = (acc[score.id] || 0) + Number(score.value); });
   Object.values(build).forEach((id) => {
     const o = state.organById.get(id);
     if (o) Object.entries(o.scores).forEach(([k, v]) => { acc[k] = (acc[k] || 0) + v; });
   });
+  for (const [pos,values] of Object.entries(rolls)) {
+    if (!state.organById.get(build[pos])?.rollKeys) continue;
+    for (const [key,value] of Object.entries(values)) acc[key]=round((acc[key]||0)+value);
+  }
   return acc;
 }
 
-function buildTotals(c, build) {
-  const acc = sumScores(c, build);
+function buildTotals(c, build, rolls) {
+  const acc = sumScores(c, build, rolls);
   const rows = Object.entries(acc).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
     .map(([k, v]) => `<div class="total-row"><span class="muted">${esc(state.scores[k]?.name || k)}</span><span>${v > 0 ? '+' : ''}${round(v)}</span></div>`).join('');
-  const filled = Object.keys(build).length;
+  const filled = Object.keys(build).length-Special.count(build);
   return (filled ? `<div class="total-row"><span class="muted">已放器官</span><span>${filled}</span></div>` : '') + (rows || '<span class="hint">尚未放入器官</span>');
 }
 
 function renderTotals() {
-  $('#totals').innerHTML = buildTotals(cavity(), state.build);
+  const meal=Special.evaluate(cavity(),state.build);
+  const markup=ItemUI.summary(meal);
+  $('#mealBox').hidden=!markup;
+  $('#mealStats').innerHTML=markup;
+  $('#totals').innerHTML = buildTotals(cavity(), state.build, state.rolls);
   renderSlotDetail();
   $('#bondfx').innerHTML = bondEffects(state.build);
 }
@@ -717,17 +765,32 @@ function renderSlotDetail() {
   const box = $('#slotDetail');
   if (!box) return;
   const slot = state.slotSel;
-  const o = slot == null ? null : state.organById.get(state.build[slot]);
+  const entry=state.build[slot];
+  $('#selectedTitle').textContent=Special.is(entry)?'选中物品':'选中器官';
+  if (Special.is(entry)) {
+    box.innerHTML=ItemUI.detail(entry,Special.evaluate(cavity(),state.build).slots[slot]) +
+      '<div class="item-buttons"><button class="btn" id="editSpecial">修改物品</button><button class="linkbtn" id="removeSpecial">移除</button></div>';
+    $('#editSpecial').onclick=()=>ItemUI.builder(slot);
+    $('#removeSpecial').onclick=()=>{setSlot(slot,null);state.slotSel=null;renderSlots()};
+    return;
+  }
+  const o = slot == null ? null : state.organById.get(entry);
   if (!o) { box.innerHTML = '<span class="hint">点击构筑里的器官查看效果</span>'; return; }
-  box.innerHTML = organInfo(o);
+  box.innerHTML = organInfo(o, state.rolls[slot]);
+  if (o.rollKeys) {
+    const button=document.createElement('button');
+    button.type='button';button.id='editRoll';button.className='btn';button.textContent='修改数值';
+    button.onclick=()=>placeOrgan(slot,o.id,true);box.prepend(button);
+  }
 }
 
-function organInfo(o) {
-  const fx = (o.effectsResolved && o.effectsResolved.length ? o.effectsResolved : o.effects) || [];
+function organInfo(o, values) {
+  const fx = Special.effects(o);
   const activation = o.activationEffects || [];
   const slots = o.slotEffects || [];
-  const scores = Object.entries(o.scores || {});
-  const body = [`<div class="slot-detail-head">${icon(o.id, 24)}<span><b>${esc(o.name)}</b><small>${esc(GROUPS[o.group] || o.group)} · R${o.rank}</small></span></div>`];
+  const scores = Object.entries(values || o.scores || {});
+  const body = [`<div class="slot-detail-head">${icon(o.id, 24)}<span><b>${esc(o.name)}</b><small>${esc(GROUPS[o.group] || o.group)} · ${o.rollKeys ? '可填数值' : 'R'+o.rank}</small></span></div>`];
+  if (o.rollKeys && !scores.length) body.push('<p class="hint">尚未填写培养数值</p>');
   if (scores.length) body.push(`<div>${scores.map(([k, v]) => `<div class="total-row"><span class="muted">${esc(state.scores[k]?.name || k)}</span><span>${v > 0 ? '+' : ''}${round(v)}</span></div>`).join('')}</div>`);
   if (fx.length) body.push(`<div class="fx-text">${fx.map((t) => t.trim()).filter(Boolean).map(renderRich).join('<br>')}</div>`);
   if (activation.length) body.push(`<div class="activation-line">槽位激活：${activation.map((entry) => renderRich(entry.text || entry)).join('<br>')}</div>`);
@@ -774,7 +837,7 @@ function renderPickList() {
   $('#pickList').innerHTML = list.map((o) => `
     <button class="card" data-id="${o.id}">
       ${icon(o.id, 24)}
-      <span class="card-body"><span class="n">${esc(o.name)}</span><span class="g">${GROUPS[o.group] || o.group}</span></span>
+      <span class="card-body"><span class="n">${esc(o.name)}</span><span class="g">${GROUPS[o.group] || o.group}${o.rollKeys?' · 可填数值':''}</span></span>
     </button>`).join('') || '<p class="hint">没有匹配的器官</p>';
 }
 

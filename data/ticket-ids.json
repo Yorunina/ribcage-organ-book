@@ -372,6 +372,33 @@
     "kubejs:worm_of_gula",
     "kubejs:worm_of_taste",
     "kubejs:worn_maledictus_wing",
-    "kubejs:wrench_muscle"
+    "kubejs:wrench_muscle",
+    "kubejs:parasitic_tumor",
+    "kubejs:rosy_tumor",
+    "kubejs:tumor",
+    "kubejs:unformed_tumor"
+  ],
+  "attributes": [
+    "chestcavity:breath_capacity",
+    "chestcavity:breath_recovery",
+    "chestcavity:defense",
+    "chestcavity:detoxification",
+    "chestcavity:digestion",
+    "chestcavity:endurance",
+    "chestcavity:filtration",
+    "chestcavity:fire_resistant",
+    "chestcavity:health",
+    "chestcavity:knockback_resistant",
+    "chestcavity:metabolism",
+    "chestcavity:nerves",
+    "chestcavity:nutrition",
+    "chestcavity:strength",
+    "chestcavity:water_breath",
+    "kubejs:crit_chance",
+    "kubejs:crit_damage",
+    "kubejs:dragon_blood",
+    "kubejs:extreme_fitness",
+    "kubejs:extreme_strength",
+    "kubejs:rosy"
   ]
 }

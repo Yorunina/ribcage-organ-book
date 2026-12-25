@@ -48,7 +48,11 @@
    "kubejs:wither_bone_cage",
    "kubejs:worm_neuron",
    "kubejs:worm_of_gula",
-   "kubejs:worm_of_taste"
+   "kubejs:worm_of_taste",
+   "kubejs:tumor",
+   "kubejs:unformed_tumor",
+   "kubejs:rosy_tumor",
+   "kubejs:parasitic_tumor"
   ]
  },
  {
@@ -642,7 +646,8 @@
    "kubejs:rose_quartz_heart",
    "kubejs:rose_quartz_liver",
    "kubejs:rose_quartz_muscle",
-   "kubejs:rose_quartz_rib"
+   "kubejs:rose_quartz_rib",
+   "kubejs:rosy_tumor"
   ]
  }
 ]

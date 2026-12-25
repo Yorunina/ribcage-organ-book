@@ -1,7 +1,7 @@
 'use strict';
 
 // Only the reviewed catalog can assign an id or an official badge. Files stay local.
-const Guides = (() => {
+const Guides = ((roll, special) => {
   const levels = ['前期', '中期', '后期', '全阶段'];
   const key = 'ribcage.guide.draft.v1';
   const highlightKey = 'ribcage.guide.highlightCore';
@@ -29,7 +29,7 @@ const Guides = (() => {
     return target.href;
   }
   function checkBuild(build, partial = false, db = state) {
-    requireThat(Array.isArray(build) && build.length === 2, '缺少胸腔数据');
+    requireThat(Array.isArray(build) && (build.length === 2 || build.length === 3), '缺少胸腔数据');
     const [id, contents] = build;
     requireThat(typeof id === 'string' && Object.hasOwn(db.invTypes, id), '找不到此胸腔布局，请检查版本');
     const layout = db.invTypes[id];
@@ -38,10 +38,11 @@ const Guides = (() => {
     const clean = {};
     for (const [pos, item] of Object.entries(contents)) {
       requireThat(/^(0|[1-9]\d*)$/.test(pos) && Number(pos) < layout.slots.length, '槽位超出胸腔范围');
+      if (special.is(item)) { clean[pos]=special.check(item);continue; }
       requireThat(db.organById.has(item), `第 ${+pos + 1} 格的器官不在当前图鉴中`);
       clean[pos] = item;
     }
-    return [id, clean];
+    return roll.pack(id, clean, build[2], db);
   }
   function validate(g, partial = false, db = state) {
     requireThat(g?.format === 'ribbuild' && g.schema === 1, '不支持的攻略文件版本');
@@ -151,7 +152,7 @@ const Guides = (() => {
         navigate(`guides/${current.id || (current === imported ? 'local' : 'preview')}/${Number(link.dataset.step) + 1}`);
         return;
       }
-      if (link.dataset.item) { selectOrgan(link.dataset.item); return; }
+      if (link.dataset.item) { selectOrgan(link.dataset.item,true,link.dataset.slot); return; }
       Promise.resolve(action(link.dataset.act, link)).catch(e => notice(e.message));
     });
     $('#writeBuild').addEventListener('click', () => startFromBuild());
@@ -226,16 +227,18 @@ const Guides = (() => {
     const nums = {};
     return `<div class="guide-board" style="aspect-ratio:${w}/${h};--cover-width:calc((var(--cover-height) - 68px) * ${w/h});${art}">${it.slots.map((p,i) => {
       const o = organ(items[i]);
+      const other = special.is(items[i]) ? items[i] : null;
       const pos = `left:${100*p.x/w}%;top:${100*p.y/h}%;width:${1600/w}%;height:${1600/h}%`;
-      const pic = o ? icon(o.id,32) : '';
+      const pic = o || other ? icon(items[i],32) : '';
       if (!interactive) return `<span class="guide-cell" style="${pos}">${pic}</span>`;
       const kind = state.slotTypes[p.type];
       const caption = kind ? kind.name.replace('%s', String(nums[p.type] = 1 + (nums[p.type] || 0))) : '';
       const core = s.core.includes(o?.id);
-      const tip = [o?.name,caption,kind?.desc].filter(Boolean).join('\n');
+      const tip = [other?special.display(other):o?.name,roll.format(s.build[2]?.[i]),caption,kind?.desc].filter(Boolean).join('\n');
       if (editing) return `<button type="button" class="guide-cell guide-slot${core?' key-organ':''}" style="${pos}" data-act="edit-slot" data-pos="${i}" aria-label="第 ${i+1} 格 ${esc(tip || '空槽')}">${pic}</button>`;
+      if (other) return `<button class="guide-cell guide-slot special-cell slot-tip" style="${pos}" data-act="inspect-item" data-slot="${i}" data-tip="${esc(tip)}" aria-label="${esc(tip)}">${pic}</button>`;
       const description = core ? `${tip}\n核心器官` : tip;
-      return `<button style="${pos}" class="guide-cell guide-slot slot-tip${core ? ' key-organ' : ''}" data-item="${o?.id || ''}" aria-label="${esc(description || '空槽')}" data-tip="${esc(description)}" ${o ? '' : 'disabled'}>${pic}</button>`;
+      return `<button style="${pos}" class="guide-cell guide-slot slot-tip${core ? ' key-organ' : ''}" data-item="${o?.id || ''}" data-slot="${i}" aria-label="${esc(description || '空槽')}" data-tip="${esc(description)}" ${o ? '' : 'disabled'}>${pic}</button>`;
     }).join('')}</div>`;
   }
   function organLink(id) {
@@ -250,8 +253,8 @@ const Guides = (() => {
   function external(href,label) {
     return `<a target="_blank" rel="noopener noreferrer" href="${esc(href)}" class="${label.startsWith('↗') ? 'guide-origin btn' : 'linkbtn'}">${esc(label)}</a>`;
   }
-  function rateBuild([layout, items]) {
-    const attrs = sumScores(state.invTypes[layout], items);
+  function rateBuild([layout, items, values]) {
+    const attrs = sumScores(state.invTypes[layout], items, values);
     const counts = bondCounts(items);
     const ids = new Set(Object.values(items));
     const has = name => ids.has('kubejs:' + name);
@@ -332,6 +335,7 @@ const Guides = (() => {
   }
   function detail() {
     const g = current, s = g.stages[step], [id,items] = s.build, kind = state.invTypes[id];
+    const meal = ItemUI.summary(special.evaluate(kind,items));
     const body = g.body.split(/\n\s*\n/).map(t => {
       const [heading,...rest] = t.split('\n');
       return rest.length && heading.length<=18 ? `<h4>${esc(heading)}</h4><p>${prose(rest.join('\n'),s)}</p>` : `<p>${prose(t,s)}</p>`;
@@ -345,7 +349,7 @@ const Guides = (() => {
       ${g.stages.length>1 ? `<nav class="step-nav" aria-label="构筑阶段">${g.stages.map((t,i) => `<button data-step="${i}" aria-pressed="${i===step}">${esc(t.name)}</button>`).join('')}</nav>` : ''}
       <div class="guide-columns"><div class="guide-main">
         <section class="guide-block"><div class="board-header">
-          <div class="board-title"><h3>${esc(kind.name)}</h3><span>${Object.keys(items).length} 件器官</span></div>
+          <div class="board-title"><h3>${esc(kind.name)}</h3><span>${special.describe(items)}</span></div>
           ${s.core.length ? coreSwitch() : ''}
         </div>
         <div class="guide-mount">${board(s)}</div>
@@ -358,12 +362,15 @@ const Guides = (() => {
         ${g.body ? `<h3>构筑思路</h3>${body}` : ''}
         ${g.origin ? external(g.origin,'↗ 查看完整攻略') : ''}</section>
       </div><aside class="guide-stats">
+        ${meal ? `<section class="guide-block">${meal}</section>` : ''}
         ${radar(s)}
         <section class="guide-block"><h3>器官详情</h3><div id="guideSelected"></div></section>
         <section class="guide-block"><h3>激活羁绊</h3>${bondEffects(items)}</section>
-        <details class="guide-block" open><summary>属性合计</summary><p class="muted">仅相加基础值，未计入槽位、羁绊及战斗效果。</p>${buildTotals(kind, items)}</details>
+        <details class="guide-block" open><summary>属性合计</summary><p class="muted">包含已填的培养值，不计槽位、羁绊及战斗效果。</p>${buildTotals(kind, items, s.build[2])}</details>
       </aside></div></article>`;
-    selectOrgan(s.core[0] || Object.values(items)[0], false);
+    const primary=s.core[0] || Object.values(items).find(id=>organ(id));
+    if (primary) selectOrgan(primary,false);
+    else inspectItem(Object.keys(items)[0],false);
     const highlight = e => {
       const id = e.target.closest('[data-item]')?.dataset.item;
       root.querySelectorAll('.guide-slot').forEach(el => el.classList.toggle('lit', !!id && el.dataset.item===id));
@@ -371,12 +378,23 @@ const Guides = (() => {
     root.querySelector('article').onmouseover = highlight;
     root.querySelector('article').onmouseleave = () => root.querySelectorAll('.lit').forEach(el => el.classList.remove('lit'));
   }
-  function selectOrgan(id, scroll = true) {
+  function inspectItem(i,scroll=true){
+    const [id,items]=current.stages[step].build;
+    const box=$('#guideSelected');
+    box.previousElementSibling.textContent='物品详情';
+    root.querySelectorAll('.guide-slot,[data-item]').forEach(el=>el.classList.toggle('picked',el.dataset.slot===i));
+    box.innerHTML=ItemUI.detail(items[i],special.evaluate(state.invTypes[id],items).slots[i]);
+    if(scroll && (box.getBoundingClientRect().top<0||box.getBoundingClientRect().top>innerHeight*.7))box.parentElement.scrollIntoView({block:'center'});
+  }
+  function selectOrgan(id, scroll = true, index) {
+    const [,items,values]=current.stages[step].build;
+    const slot=index ?? Object.keys(items).find(i=>items[i]===id);
     if (!organ(id)) return;
 
-    root.querySelectorAll('[data-item]').forEach(n => n.classList.toggle('picked',n.dataset.item===id));
+    root.querySelectorAll('[data-item]').forEach(n => n.classList.toggle('picked',n.dataset.item===id && (!n.hasAttribute('data-slot') || n.dataset.slot===slot)));
     const box = $('#guideSelected');
-    box.innerHTML = organInfo(organ(id)) + `<button class="linkbtn" data-act="organ" data-organ="${id}">在图鉴中查看 →</button>`;
+    box.previousElementSibling.textContent='器官详情';
+    box.innerHTML = (organ(id).rollKeys && slot!=null ? `<p class="muted">第 ${+slot+1} 格</p>` : '') + organInfo(organ(id),values?.[slot]) + `<button class="linkbtn" data-act="organ" data-organ="${id}">在图鉴中查看 →</button>`;
     if (scroll && (box.getBoundingClientRect().top < 0 || box.getBoundingClientRect().top > innerHeight*.7)) box.parentElement.scrollIntoView({block:'center'});
   }
   async function action(name,element) {
@@ -389,6 +407,7 @@ const Guides = (() => {
       case 'back': navigate('guides'); break;
       case 'like': toggleLike(element); break;
       case 'reset': Object.assign(filter,{q:'',tag:'',stage:'',liked:false}); list(); break;
+      case 'inspect-item': inspectItem(element.dataset.slot);break;
       case 'organ': openOrgan(element.dataset.organ); break;
       case 'ticket': Tickets.open(current, step); break;
       case 'load': {
@@ -407,7 +426,7 @@ const Guides = (() => {
   const fresh = () => ({format:'ribbuild', schema:1, title:'', author:'', version:'', stage:'', tags:[], summary:'', body:'', profile:'', origin:'', cover:'', stages:[newStage()]});
   function newStage() {
     const id = cavity().slots.length ? state.cavityId : 'kubejs:player_17';
-    return { name:'主要配置', notes:'', build:[id, id===state.cavityId ? {...state.build} : {}], core:[], alternatives:[] };
+    return { name:'主要配置', notes:'', build:id===state.cavityId ? roll.current() : [id,{}], core:[], alternatives:[] };
   }
   function hasDraft() {
     try { return !!draft || !!localStorage.getItem(key); } catch { return !!draft; }
@@ -547,19 +566,41 @@ const Guides = (() => {
     const slot=state.invTypes[s.build[0]].slots[pos];
     root.querySelectorAll('[data-pos]').forEach(b=>b.classList.toggle('picked',Number(b.dataset.pos)===pos));
     const kind=state.slotTypes[slot.type]?.name.split(' #')[0] || '普通';
-    $('#slotForm').innerHTML=`<div class="field-pair"><label class="guide-field">第 ${pos+1} 格 · ${esc(kind)}<select id="stageItem"><option value="">留空</option>${itemOptions(id)}</select></label>
+    $('#slotForm').innerHTML=`<div class="field-pair"><label class="guide-field">第 ${pos+1} 格 · ${esc(kind)}<select id="stageItem"><option value="">留空</option>${special.is(id)?`<option selected disabled>${esc(special.display(id))}</option>`:''}${itemOptions(id)}</select></label>
       <label class="guide-field">筛选器官<input type="search" id="stageFilter" placeholder="名称或 ID"></label></div>
-      ${id?`<label class="core-check"><input type="checkbox" id="markCore" ${s.core.includes(id)?'checked':''}> 将此器官设为核心</label>
+      ${organ(id)?.rollKeys?`<div class="roll-editor"><span>${esc(roll.format(s.build[2]?.[pos]) || '未填数值')}</span><button type="button" class="linkbtn" id="stageRoll">修改数值</button></div>`:''}
+      <button type="button" class="linkbtn" id="stageSpecial">${special.is(id)?'修改特殊物品':'＋ 特殊物品 / 批量填充'}</button>
+      ${organ(id)?`<label class="core-check"><input type="checkbox" id="markCore" ${s.core.includes(id)?'checked':''}> 将此器官设为核心</label>
         <label class="guide-field">可替换为（选填）<select id="altItem"><option value="">不指定</option>${itemOptions(s.alternatives.find(a=>a.from===id)?.to,id)}</select></label>`:''}`;
     $('#stageFilter').oninput=e=>{
       const q=e.target.value.trim().toLowerCase();
       for(const o of $('#stageItem').options) o.hidden=!!o.value && !(o.text+o.value).toLowerCase().includes(q);
     };
+    function replace(item,values) {
+      const rolls={...s.build[2]};
+      if (item) items[pos]=item; else delete items[pos];
+      if (values) rolls[pos]=values; else delete rolls[pos];
+      s.build=roll.pack(s.build[0],items,rolls);
+      const used=new Set(Object.values(items));
+      s.core=s.core.filter(v=>used.has(v));s.alternatives=s.alternatives.filter(v=>used.has(v.from));refreshSlots();
+    }
+    $('#stageSpecial').onclick=()=>ItemUI.open(state.invTypes[s.build[0]],items,pos,'food',add=>{
+      const rolls={...s.build[2]};
+      for(const i of Object.keys(add))delete rolls[i];
+      Object.assign(items,add);
+      s.build=roll.pack(s.build[0],items,rolls);
+      const used=new Set(Object.values(items));
+      s.core=s.core.filter(v=>used.has(v));s.alternatives=s.alternatives.filter(a=>used.has(a.from));refreshSlots();
+    });
     $('#stageItem').onchange=e=>{
-      if(e.target.value)items[pos]=e.target.value;else delete items[pos];
-      const used=new Set(Object.values(items));s.core=s.core.filter(v=>used.has(v));s.alternatives=s.alternatives.filter(v=>used.has(v.from));refreshSlots();
+      const next=e.target.value;
+      if (organ(next)?.rollKeys) {
+        if (special.is(id)) e.target.selectedIndex=1; else e.target.value=id || '';
+        roll.open(next,pos,null,values=>replace(next,values));
+      } else replace(next);
     };
-    if(!id)return;
+    if ($('#stageRoll')) $('#stageRoll').onclick=()=>roll.open(id,pos,s.build[2]?.[pos],values=>replace(id,values));
+    if(!organ(id))return;
     $('#markCore').onchange=e=>{
       s.core=e.target.checked?[...s.core,id]:s.core.filter(v=>v!==id);
       root.querySelectorAll('[data-pos]').forEach(el=>el.classList.toggle('key-organ',s.core.includes(items[el.dataset.pos])));
@@ -602,6 +643,7 @@ const Guides = (() => {
     }
   }
   return { init, show, reviewGuide: (data, db) => validate(data, false, db) };
-})();
+})(typeof module !== 'undefined' && module.exports ? require('./cultured.js') : Cultured,
+   typeof module !== 'undefined' && module.exports ? require('./special.js') : Special);
 
 if (typeof module !== 'undefined' && module.exports) module.exports = {reviewGuide: Guides.reviewGuide};

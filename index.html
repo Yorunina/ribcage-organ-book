@@ -7,7 +7,7 @@
 <meta name="description" content="No Flesh Within Chest 2 · RibCage Organ Book">
 <link rel="icon" href="./optic.png">
 <link rel="preload" as="image" href="./mc/gui/kubejs_player_17.png?v=30">
-<link rel="stylesheet" href="./style.css?v=46">
+<link rel="stylesheet" href="./style.css?v=48">
 </head>
 <body class="loading">
 <p id="loading" role="status">正在载入图鉴…</p>
@@ -139,7 +139,8 @@
   <section class="view" id="view-builder">
     <div class="builder-workbench">
       <aside class="panel organ-library" id="organLibrary">
-        <div class="library-head"><h2>器官库</h2><span class="library-count" id="libraryCount">—</span></div>
+        <div class="library-head"><button id="libraryOrgans" aria-pressed="true">器官库 <small id="libraryCount">—</small></button><button id="librarySpecial" aria-pressed="false">特殊物品</button></div>
+        <div id="itemLibrary" class="library-list" hidden></div>
         <label class="search library-search"><span class="search-icon" aria-hidden="true"></span><input type="search" id="libraryQ" aria-label="搜索器官库" placeholder="搜索名称或 ID" autocomplete="off"></label>
         <div class="library-filters">
           <select id="libraryGroup" aria-label="器官分类"><option value="">全部分类</option></select>
@@ -172,7 +173,8 @@
         </section>
       </section>
       <aside class="builder-side">
-        <div class="panel result-panel"><h3>选中器官</h3><div class="fx" id="slotDetail"></div></div>
+        <div class="panel result-panel"><h3 id="selectedTitle">选中器官</h3><div class="fx" id="slotDetail"></div></div>
+        <section id="mealBox" class="panel result-panel" hidden><div id="mealStats"></div><button id="addMeal" class="linkbtn">＋ 添加食物</button></section>
         <div class="panel result-panel"><h3>属性合计</h3><div class="totals" id="totals"></div></div>
         <div class="panel result-panel"><h3>羁绊效果</h3><div class="fx" id="bondfx"></div></div>
       </aside>
@@ -191,6 +193,43 @@
   </section>
   <section class="view" id="view-guides" aria-label="构筑攻略"></section>
 </main>
+<dialog id="itemDialog" aria-labelledby="itemHeader">
+  <form id="itemForm" novalidate>
+    <header><span id="itemIcon"></span><div><h2 id="itemHeader">特殊物品</h2><small id="itemCaption"></small></div></header>
+    <div class="item-content">
+      <label class="item-field">物品模板<select id="itemKind"></select></label>
+      <div id="itemIdentity">
+        <label class="item-field">名称（选填）<input id="itemName" type="text" maxlength="36" placeholder="例如：烤牛排" autocomplete="off"></label>
+        <details class="item-id"><summary>物品 ID（选填）</summary><input aria-label="物品 ID" id="itemId" type="text" maxlength="100" placeholder="minecraft:cooked_beef" autocomplete="off"><small>按 ID 去重。未填时按名称，名称也为空时按模板。</small></details>
+      </div>
+      <div id="itemMeal">
+        <div class="item-pair"><label class="item-field">饥饿度<input type="number" id="itemH" min="0" max="9999" inputmode="numeric"></label><label class="item-field">饱和度<input type="number" id="itemS" min="0" max="9999" step="0.01" inputmode="decimal"></label></div>
+        <label class="item-check"><input type="checkbox" id="itemHalf">半消化</label>
+      </div>
+      <label id="itemCakeRow" class="item-field" hidden>蛋糕 · 饥饿度 / 饱和度<select id="itemCake"></select></label>
+      <label id="itemWine" class="item-field" hidden>酒龄（年）<input type="number" id="itemAge" min="0" max="9999" inputmode="numeric"></label>
+      <p id="itemHint"></p>
+      <section id="itemBatch">
+        <div class="item-count"><label for="itemQty">填充数量</label><input type="number" id="itemQty" value="1" min="1" inputmode="numeric"><span id="itemCapacity"></span><button type="button" id="itemFill" class="linkbtn">填满</button></div>
+        <label id="itemRepeatRow" class="item-field" hidden>计算方式<select id="itemRepeat"><option value="same">相同种类 · 按游戏规则去重</option><option value="distinct">不同种类 · 用平均值估算</option></select></label>
+        <small>优先使用容器空格，再用普通空格。不会覆盖已有物品，也不会自动占用特殊槽。</small>
+      </section>
+      <div id="itemForecast" aria-live="polite"></div><div id="itemError" role="alert"></div>
+    </div>
+    <footer><button class="btn" type="button" id="itemCancel">取消</button><button class="btn primary" type="submit" id="itemSave">确认放入</button></footer>
+  </form>
+</dialog><dialog id="rollDialog" aria-labelledby="rollTarget" aria-describedby="rollHelp">
+  <form id="rollForm">
+    <header id="rollTarget"></header>
+    <div class="roll-content">
+      <p id="rollHelp"></p>
+      <div id="rollList"></div>
+      <button type="button" id="rollAdd" class="linkbtn">＋ 添加属性</button>
+      <p id="rollError" role="alert"></p>
+    </div>
+    <footer><button type="button" class="btn" id="rollCancel">取消</button><button type="submit" class="btn primary" id="rollSave">确认放入</button></footer>
+  </form>
+</dialog>
 <dialog id="ticketDialog" aria-labelledby="ticketLabel">
   <header><div><h2 id="ticketLabel">导出构筑票</h2><p id="ticketStage"></p></div>
     <button id="ticketClose" type="button" aria-label="关闭预览">✕</button>
@@ -212,6 +251,7 @@
 <dialog class="picker" id="picker" aria-label="选择器官"><div class="box">
   <div class="row">
     <input type="search" id="pickQ" placeholder="搜索器官…" aria-label="搜索器官">
+    <button class="btn" id="pickSpecial">特殊物品</button>
     <button class="btn" id="pickClear">取消</button>
   </div>
   <div class="list" id="pickList"></div>
@@ -220,8 +260,10 @@
 <script src="./optic.js?v=6"></script>
 <script src="./vendor/qrcode.js?v=1"></script>
 <script src="./vendor/jsQR.js?v=1"></script>
-<script src="./tickets.js?v=4"></script>
-<script src="./guides.js?v=5"></script>
-<script src="./app.js?v=40"></script>
+<script src="./special.js?v=1"></script>
+<script src="./cultured.js?v=1"></script>
+<script src="./tickets.js?v=6"></script>
+<script src="./guides.js?v=7"></script>
+<script src="./app.js?v=42"></script>
 </body>
 </html>

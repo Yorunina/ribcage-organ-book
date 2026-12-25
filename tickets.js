@@ -70,7 +70,7 @@ const Tickets = (() => {
       if (end+4>bytes.length) break;
       const type = view.getUint32(i+4);
       if (type === 0x49454e44) break;
-      if ((type === 0x69545874 || type === 0x74455874) && length < 33000) {
+      if ((type === 0x69545874 || type === 0x74455874) && length < 132000) {
         const data = bytes.subarray(i+8,end);
         const sep = data.indexOf(0);
         if (sep === dataKey.length && reader.decode(data.subarray(0,sep)) === dataKey && checksum(bytes.subarray(i+4,end)) === view.getUint32(end)) {
@@ -97,7 +97,7 @@ const Tickets = (() => {
     throw new Error('构筑数据无效或与当前版本不兼容，未改动现有构筑。');
   }
   async function fromLink(text) {
-    if (!text || text.length>33000) throw new Error('未发现构筑数据。');
+    if (!text || text.length>132000) throw new Error('未发现构筑数据。');
     if (/^[\w-]+$/.test(text)) return checked(text);
     let url;
     try { url = new URL(text); } catch { throw new Error('无法识别构筑票。'); }
@@ -109,7 +109,7 @@ const Tickets = (() => {
       return checked(b64urlEncode(JSON.stringify(stage.build)));
     }
     const code = url.hash.startsWith('#share=') ? url.hash.slice(7) : url.searchParams.get('share');
-    return code?.startsWith('t1.') ? checked(await unpack(code)) : checked(code,false);
+    return /^t[123]\./.test(code) ? checked(await unpack(code)) : checked(code,false);
   }
 
   async function readPicture(file) {
@@ -147,8 +147,8 @@ const Tickets = (() => {
     try {
       const build = await (typeof input==='string' ? fromLink(input) : readPicture(input));
       if (location.href!==source) return;
-      const current = JSON.stringify([state.cavityId,state.build]), raw=JSON.stringify(build);
-      const label = state.invTypes[build[0]].name.split(' · ')[0]+' · '+Object.keys(build[1]).length+' 件器官';
+      const current = JSON.stringify(Cultured.current()), raw=JSON.stringify(build);
+      const label = state.invTypes[build[0]].name.split(' · ')[0]+' · '+Special.describe(build[1]);
       if (Object.keys(state.build).length && current!==raw && !confirm(`读到「${label}」。替换当前构筑吗？`)) return status('已取消，原构筑未改动。');
       if (!applyShareCode(b64urlEncode(raw),true)) throw new Error('未能载入构筑票。');
       $('#ticketNotice').hidden=true;
@@ -169,44 +169,106 @@ const Tickets = (() => {
   // QR-only compression. The table is append-only: never reorder or reuse an index.
   let idTable;
   function ids() {
-    return idTable ||= fetch('./data/ticket-ids.json?v=1').then(r=>r.json()).catch(e=>{ idTable=null;throw e; });
+    return idTable ||= fetch('./data/ticket-ids.json?v=2').then(r=>r.json()).catch(e=>{ idTable=null;throw e; });
   }
-  async function qrLink(build,guide,index) {
+  // Mixed slot maps are self-describing. Compress the repeated field names and
+  // batch parameters together; no lookup or remote storage is needed.
+  async function mixedLink(build) {
+    const raw=utf8.encode(JSON.stringify(build));
+    if(raw.length>64000)throw Error('构筑数据过多');
+    const compressed=typeof CompressionStream==='function';
+    const body=compressed ? new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()) : raw;
+    const data=new Uint8Array(1+body.length+4);
+    data[0]=Number(compressed);
+    data.set(body,1);
+    new DataView(data.buffer).setUint32(data.length-4,checksum(data.subarray(0,-4)));
+    if(data.length>1650)throw Error('票根容量不足，请减少不同的名称或物品 ID');
+    const code=btoa(String.fromCharCode(...data)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    return `${site}#share=t3.${code}`;
+  }
+  async function mixedCode(bytes) {
+    if(bytes[0]>1)throw Error('未知的数据版本');
+    let body=bytes.subarray(1,-4);
+    if(bytes[0]){
+      if(typeof DecompressionStream!=='function')throw Error('请更新浏览器或使用 PNG 原图');
+      const stream=new Blob([body]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+      const buffer=new Uint8Array(64000);let n=0;
+      try {
+        for(;;){
+          const {done,value}=await stream.read();if(done)break;
+          if(n+value.length>buffer.length)throw Error('构筑数据过长');
+          buffer.set(value,n);n+=value.length;
+        }
+      } finally {stream.cancel().catch(()=>{});}
+      body=buffer.subarray(0,n);
+    }
+    return b64urlEncode(reader.decode(body));
+  }  async function qrLink(build,guide,index) {
     if (guide?.id && state.guides.includes(guide)) return `${site}#guides/${guide.id}/${index+1}`;
+    if(Special.count(build[1]))return mixedLink(build);
     const table = await ids();
     const [layout, slots] = build;
     const type=table.layouts.indexOf(layout), count=Math.max(...Object.keys(slots).map(Number))+1;
     if (type<0 || type>255) throw new Error('未登记的胸腔');
-    const bytes=new Uint8Array(1+2*count+4), view=new DataView(bytes.buffer);
+    const extra=[];
+    for (const [pos,values] of Object.entries(build[2] || {})) {
+      for (const [key,value] of Object.entries(values)) {
+        const stat=table.attributes.indexOf(key);
+        if (stat<0 || stat>255) throw new Error('未登记的培养属性');
+        extra.push(Number(pos),stat);
+        // Signed hundredths, stored as a variable-length integer.
+        let n=Math.round(Math.abs(value)*100)*2 + Number(value<0);
+        while(n>=128){extra.push((n&127)|128);n=Math.floor(n/128)}
+        extra.push(n);
+      }
+    }
+    const start=extra.length?2:1;
+    const bytes=new Uint8Array(start+2*count+extra.length+4), view=new DataView(bytes.buffer);
     bytes[0]=type;
+    if (extra.length) bytes[1]=count;
     for (const [pos,id] of Object.entries(slots)) {
       const value=table.organs.indexOf(id)+1;
       if (!value || value>65535) throw new Error('未登记的器官');
-      view.setUint16(1+2*Number(pos),value);
+      view.setUint16(start+2*Number(pos),value);
     }
+    bytes.set(extra,start+2*count);
     view.setUint32(bytes.length-4,checksum(bytes.subarray(0,-4)));
     const packed=btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-    return `${site}#share=t1.${packed}`;
+    if (packed.length>2200) throw new Error('培养属性过多，请精简后再导出');
+    return `${site}#share=${extra.length?'t2':'t1'}.${packed}`;
   }
   async function unpack(value) {
-    if (!value.startsWith('t1.')) return value;
+    if (!/^t[123]\./.test(value)) return value;
     const error = new Error('票根不完整或版本不兼容，请改用 PNG 原图。');
-    if (!/^t1\.[\w-]{10,700}$/.test(value)) throw error;
+    if (!/^t[123]\.[\w-]{10,2200}$/.test(value)) throw error;
     const bytes=Uint8Array.from(atob(value.slice(3).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-    const view=new DataView(bytes.buffer);
-    if (bytes.length%2!==1 || view.getUint32(bytes.length-4)!==checksum(bytes.subarray(0,-4))) throw error;
-    const table=await ids(), layout=table.layouts[bytes[0]], slots={};
-    if (!state.invTypes[layout] || (bytes.length-5)/2>state.invTypes[layout].slots.length) throw error;
-    for (let i=1;i<bytes.length-4;i+=2) {
-      const code=view.getUint16(i);
-      if (!code) continue;
-      const id=table.organs[code-1];
+    const view=new DataView(bytes.buffer),end=bytes.length-4;
+    if (view.getUint32(end)!==checksum(bytes.subarray(0,end))) throw error;
+    if(value.startsWith('t3.'))return mixedCode(bytes);
+    const table=await ids(), layout=table.layouts[bytes[0]], slots={}, rolls={};
+    const v2=value.startsWith('t2.'),start=v2?2:1,count=v2?bytes[1]:(end-1)/2;
+    if (!state.invTypes[layout] || !Number.isInteger(count) || count<1 || count>state.invTypes[layout].slots.length || start+2*count>end) throw error;
+    for (let i=0;i<count;i++) {
+      const index=view.getUint16(start+2*i);
+      if (!index) continue;
+      const id=table.organs[index-1];
       if (!state.organById.has(id)) throw error;
-      slots[(i-1)/2]=id;
+      slots[i]=id;
     }
-    return shareText([layout,slots]);
+    let offset=start+2*count;
+    if(v2 && offset===end)throw error;
+    while(offset<end){
+      const pos=bytes[offset++], key=table.attributes[bytes[offset++]];
+      if(!slots[pos] || !key || Object.hasOwn(rolls[pos]||{},key))throw error;
+      let n=0,factor=1,byte;
+      do {
+        if(offset>=end || factor>2**28)throw error;
+        byte=bytes[offset++];n+=(byte&127)*factor;factor*=128;
+      } while(byte&128);
+      (rolls[pos]??={})[key]=(n%2?-1:1)*Math.floor(n/2)/100;
+    }
+    return shareText(Cultured.pack(layout,slots,rolls));
   }
-
   function textChunk(key, value) {
     const content=utf8.encode(`${key}\0\0\0\0\0${value}`);
     const part=new Uint8Array(12+content.length), view=new DataView(part.buffer);
@@ -281,7 +343,7 @@ const Tickets = (() => {
     return r<0 ? null : [c,l,top,r-l+1,bottom-top+1];
   }
   function ticketQR(url) {
-    const qr=qrcode(0,url.includes('#guides/')?'Q':'M');
+    const qr=qrcode(0,url.includes('#guides/')?'Q':url.length>2200?'L':'M');
     qr.addData(url,'Byte');
     qr.make();
     const n=qr.getModuleCount();
@@ -295,6 +357,7 @@ const Tickets = (() => {
     return ctx.canvas;
   }
   function bondLine(items) {
+    if (Special.count(items)) return {labels:[],summary:Special.describe(items)};
     const counts=bondCounts(items);
     const active=state.bonds.map(b=>({name:b.name,n:counts[b.tag]||0,steps:b.thresholds.filter(t=>counts[b.tag]>=t.count)}))
       .filter(b=>b.steps.length).sort((a,b)=>b.n-a.n);
@@ -390,7 +453,7 @@ const Tickets = (() => {
     }
   }
   async function open(guide=null, index=0) {
-    const build=guide ? guide.stages[index].build : [state.cavityId,{...state.build}];
+    const build=guide ? guide.stages[index].build : Cultured.current();
     if (!Object.keys(build[1]).length) return status('先放入器官，再导出构筑票。',true);
     const now=new Date();
     const date=[now.getFullYear(),now.getMonth()+1,now.getDate()].map(n=>String(n).padStart(2,'0')).join('');
@@ -403,7 +466,7 @@ const Tickets = (() => {
     $('#ticketEnglish').value=english;
     $('#ticketAuthor').value=author;
     $('#ticketPreview').removeAttribute('src');
-    $('#ticketStage').textContent=[guide?.stages[index].name,layoutName(build[0]),`${Object.keys(build[1]).length} 件器官`].filter(Boolean).join(' · ');
+    $('#ticketStage').textContent=[guide?.stages[index].name,layoutName(build[0]),Special.describe(build[1])].filter(Boolean).join(' · ');
     $('#ticketHint').textContent='正在生成构筑票…';
     $('#ticketDialog').showModal();
     try {
@@ -411,7 +474,7 @@ const Tickets = (() => {
       if (ticket!==activeTicket) return;
       ticket.qr=ticketQR(ticket.link);
       await preview();
-    } catch { $('#ticketHint').textContent='二维码生成失败，请更新浏览器后重试。'; }
+    } catch (error) { $('#ticketHint').textContent=error.message?.includes('容量') ? error.message : '二维码生成失败，请更新浏览器后重试。'; }
   }
   function initDialog() {
     const dialog=$('#ticketDialog');
