@@ -255,7 +255,7 @@ const Guides = ((roll, special) => {
   }
   function rateBuild([layout, items, values]) {
     const attrs = sumScores(state.invTypes[layout], items, values);
-    const counts = bondCounts(items);
+    const counts = bondCounts(items, state.invTypes[layout]);
     const ids = new Set(Object.values(items));
     const has = name => ids.has('kubejs:' + name);
     const count = name => counts['kubejs:' + name] || 0;
@@ -365,7 +365,7 @@ const Guides = ((roll, special) => {
         ${meal ? `<section class="guide-block">${meal}</section>` : ''}
         ${radar(s)}
         <section class="guide-block"><h3>器官详情</h3><div id="guideSelected"></div></section>
-        <section class="guide-block"><h3>激活羁绊</h3>${bondEffects(items)}</section>
+        <section class="guide-block"><h3>激活羁绊</h3>${bondEffects(items,kind)}</section>
         <details class="guide-block" open><summary>属性合计</summary><p class="muted">包含已填的培养值，不计槽位、羁绊及战斗效果。</p>${buildTotals(kind, items, s.build[2])}</details>
       </aside></div></article>`;
     const primary=s.core[0] || Object.values(items).find(id=>organ(id));

@@ -356,10 +356,10 @@ const Tickets = (() => {
     }
     return ctx.canvas;
   }
-  function bondLine(items) {
+  function bondLine(items,layout) {
     if (Special.count(items)) return {labels:[],summary:Special.describe(items)};
-    const counts=bondCounts(items);
-    const active=state.bonds.map(b=>({name:b.name,n:counts[b.tag]||0,steps:b.thresholds.filter(t=>counts[b.tag]>=t.count)}))
+    const counts=bondCounts(items,layout);
+    const active=state.bonds.map(b=>({name:b.name,n:counts[b.tag]||0,steps:activeBondSteps(b,counts[b.tag]||0)}))
       .filter(b=>b.steps.length).sort((a,b)=>b.n-a.n);
     if (!active.length) return {labels:[],summary:`${Object.keys(items).length} 件器官　未激活羁绊`};
     const labels=active.slice(0,2).map(b=>`${b.name} ${b.n}`);
@@ -401,7 +401,7 @@ const Tickets = (() => {
     if (sprites[id]) ctx.drawImage(sprites[id].image,3467,376,117,117);
     else stamp('quan',String(state.invTypes[id].slots.length),3474,395,103,76,primary);
     stamp('quan',layoutName(id),343,1425,410,82,primary);
-    const {labels,summary}=bondLine(items);
+    const {labels,summary}=bondLine(items,state.invTypes[id]);
     labels.forEach((name,i)=>stamp('quan',name,i?1255:812,1419,366,81,accent));
     stamp('quan',summary,1654,1419,1380,81,'#9f9089');
     const credit='BY '+form.author.toUpperCase();

@@ -12,7 +12,7 @@ const state = {
   slotSel: null,
 };
 
-const DATA_V = '34';
+const DATA_V = '35';
 const GROUPS = {
   nature: '自然', ender: '末影', nether: '下界', factory: '工厂', machine: '机械',
   magic: '魔法', food: '食物', infected: '感染', plants: '植物', relics: '遗物',
@@ -80,8 +80,8 @@ async function boot() {
   Object.assign(state, { atlas, organs, scores, cavities, invTypes, slotTypes, events, bonds });
   state.bondTags = new Map();
   bonds.forEach((b) => b.organs.forEach((id) => {
-    if (!state.bondTags.has(id)) state.bondTags.set(id, []);
-    state.bondTags.get(id).push(b.tag);
+    if (!state.bondTags.has(id)) state.bondTags.set(id, new Set());
+    state.bondTags.get(id).add(b.tag);
   }));
   organs.forEach((o) => state.organById.set(o.id, o));
 
@@ -448,7 +448,7 @@ function initBonds() {
     $$('#bonds .bond').forEach((b, i) => { b.hidden = index >= 0 && i !== index; });
     window.scrollTo(0, 0);
   });
-  $('#bondCount').textContent = '按胸腔内的不同器官件数生效';
+  $('#bondCount').textContent = '按装入件数计算，同名器官可叠加，容器槽不计入';
   $('#bonds').innerHTML = state.bonds.map((b) => {
     const steps = b.thresholds.length
       ? b.thresholds.map((t) =>
@@ -460,7 +460,7 @@ function initBonds() {
       <div class="bond-head">
         <h3>${esc(b.name)}</h3>
         <span class="bond-tag">${esc(b.tag)}</span>
-        <span class="bond-count">${b.organs.length} 件</span>
+        <span class="bond-count">${b.organs.length} 种</span>
       </div>
       <div class="bond-events">触发：${b.events.map(esc).join(' · ')}</div>
       <ul class="bond-steps">${steps}</ul>
@@ -799,19 +799,33 @@ function organInfo(o, values) {
   return `<div class="fx-row">${body.join('')}</div>`;
 }
 
-function bondCounts(build) {
+function bondCounts(build, layout = cavity()) {
   const counts = {};
-  placedOrgans(build).forEach((o) => (state.bondTags.get(o.id) || []).forEach((tag) => { counts[tag] = (counts[tag] || 0) + 1; }));
+  // Match OrganQueryIndex: count every installed copy, not distinct item IDs.
+  for (const [pos, id] of Object.entries(build)) {
+    const slot = layout.slots[pos];
+    if (!slot || slot.type === 'container_slot' || !state.organById.has(id)) continue;
+    for (const tag of state.bondTags.get(id) || []) counts[tag] = (counts[tag] || 0) + 1;
+  }
   return counts;
 }
 
-function bondEffects(build) {
-  const counts = bondCounts(build);
+function activeBondSteps(bond, n) {
+  // Only these two sets replace a penalty; the other tiers stack.
+  if (bond.tag === 'kubejs:relics' && n >= 10) {
+    return [{count:10, text:'攻击力 +50%，最大生命值 +50%'}];
+  }
+  return bond.thresholds.filter(t => n >= t.count &&
+    !(bond.tag === 'kubejs:infected' && n >= 5 && t.count === 2));
+}
+
+function bondEffects(build, layout) {
+  const counts = bondCounts(build, layout);
   const blocks = [];
   state.bonds.forEach((b) => {
     const n = counts[b.tag] || 0;
     if (!n) return;
-    const hit = b.thresholds.filter((t) => n >= t.count);
+    const hit = activeBondSteps(b, n);
     if (!hit.length) return;
     const steps = hit.map((t) => `<li><span class="step-n">${t.count} 件</span><span class="step-t">${esc(t.text.replace(/^（\d+）/, ''))}</span></li>`).join('');
     blocks.push(`<div class="fx-row"><div class="fx-name">${esc(b.name)} · ${n} 件</div><ul class="bond-steps">${steps}</ul></div>`);
