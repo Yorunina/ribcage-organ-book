@@ -7,7 +7,7 @@
 <meta name="description" content="No Flesh Within Chest 2 · RibCage Organ Book">
 <link rel="icon" href="./optic.png">
 <link rel="preload" as="image" href="./mc/gui/kubejs_player_17.png?v=30">
-<link rel="stylesheet" href="./style.css?v=48">
+<link rel="stylesheet" href="./style.css?v=50">
 </head>
 <body class="loading">
 <p id="loading" role="status">正在载入图鉴…</p>
@@ -114,13 +114,16 @@
       <a href="#bonds"><span class="portal-art"><img src="./icons/bonds.png" alt="" width="48" height="48"></span><span>器官羁绊<small></small></span></a>
       <a href="#guides"><span class="portal-art"><img src="./icons/guides.png" alt="" width="48" height="48"></span><span>构筑攻略<small></small></span></a>
     </nav>
+    <button class="dev-switch" id="devHome" aria-haspopup="dialog" aria-controls="devDialog" aria-pressed="false"><span>开发者模式</span></button>
   </section>
 
   <section class="view" id="view-codex">
     <div class="codex">
       <aside class="filters" id="filters" aria-label="器官分类">
         <div class="rail-head">器官分类<button class="d-close" id="groupClose" aria-label="关闭分类">✕</button></div>
+        <button id="devOnly" aria-pressed="false" hidden>仅看新增<small></small></button>
         <div class="rail" id="groups"></div>
+        <button class="dev-switch" id="devRail" aria-haspopup="dialog" aria-controls="devDialog" aria-pressed="false"><span>开发者模式</span></button>
       </aside>
       <div class="results">
         <div class="grid" id="grid"></div>
@@ -193,6 +196,15 @@
   </section>
   <section class="view" id="view-guides" aria-label="构筑攻略"></section>
 </main>
+<dialog id="devDialog" aria-labelledby="devHeading" aria-describedby="devHelp">
+  <form id="devForm" autocomplete="off">
+    <h2 id="devHeading">开发者模式</h2>
+    <p id="devHelp"></p>
+    <label>访问密码<input id="devPassword" type="password" maxlength="128" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+    <p id="devError" role="alert"></p>
+    <footer><button type="button" id="devCancel" class="btn">取消</button><button type="submit" id="devSubmit" class="btn primary">解锁</button></footer>
+  </form>
+</dialog>
 <dialog id="itemDialog" aria-labelledby="itemHeader">
   <form id="itemForm" novalidate>
     <header><span id="itemIcon"></span><div><h2 id="itemHeader">特殊物品</h2><small id="itemCaption"></small></div></header>
@@ -260,10 +272,11 @@
 <script src="./optic.js?v=6"></script>
 <script src="./vendor/qrcode.js?v=1"></script>
 <script src="./vendor/jsQR.js?v=1"></script>
+<script src="./access.js?v=2"></script>
 <script src="./special.js?v=1"></script>
-<script src="./cultured.js?v=1"></script>
-<script src="./tickets.js?v=7"></script>
-<script src="./guides.js?v=8"></script>
-<script src="./app.js?v=43"></script>
+<script src="./cultured.js?v=3"></script>
+<script src="./tickets.js?v=9"></script>
+<script src="./guides.js?v=9"></script>
+<script src="./app.js?v=45"></script>
 </body>
 </html>

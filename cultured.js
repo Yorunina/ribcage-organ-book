@@ -26,6 +26,7 @@ const Cultured = (() => {
     return Object.entries(values||{}).map(([k,v])=>`${state.scores[k].name} ${v>0?'+':''}${v}`).join(' · ');
   }
   function explain(o) {
+    if (o.rollHelp) return o.rollHelp;
     if (o.path==='unformed_tumor') return '只填现在能看到的属性。培育成型前，隐藏的潜在属性不计入合计。';
     if (o.path==='rosy_tumor') return '按成品上的最终数值填写，包括玫瑰化。这里不会再给数值翻倍。';
     if (o.path==='parasitic_tumor') return '只填这枚寄生肿瘤自身的一条属性。此处不模拟转移到其他器官。';
@@ -34,7 +35,7 @@ const Cultured = (() => {
   function open(id,pos,initial,commit) {
     const o=state.organById.get(id), dialog=$('#rollDialog'), list=$('#rollList');
     const keys=o.rollKeys;
-    $('#rollTarget').innerHTML=`${icon(o.id,40)}<span><b>${esc(o.name)}</b><small>第 ${+pos+1} 格 · 培养属性</small></span>`;
+    $('#rollTarget').innerHTML=`${icon(o.id,40)}<span><b>${esc(o.name)}</b><small>第 ${+pos+1} 格 · ${esc(o.rollLabel||'培养属性')}</small></span>`;
     $('#rollHelp').textContent=explain(o);
     $('#rollError').textContent='';list.replaceChildren();
     const save=$('#rollSave');save.textContent=initial?'保存修改':'确认放入';

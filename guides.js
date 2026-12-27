@@ -432,6 +432,7 @@ const Guides = ((roll, special) => {
     try { return !!draft || !!localStorage.getItem(key); } catch { return !!draft; }
   }
   function saveDraft() {
+    if (draft.stages.some(stage=>PreviewAccess.contains(stage.build))) return notice('含开发器官的草稿仅在本页暂存，不写入浏览器。');
     try { localStorage.setItem(key,JSON.stringify(draft)); notice('草稿已保存在此浏览器'); }
     catch { notice('浏览器存储不可用或已满，请导出文件备份'); }
   }
@@ -454,6 +455,7 @@ const Guides = ((roll, special) => {
     begin(fresh());
   }
   function download(g) {
+    if (g.stages.some(stage=>PreviewAccess.contains(stage.build)) && !confirm('攻略含未公开的器官数据，请勿公开分享。确认导出？')) return;
     const clean = validate(g);
     const blob = new Blob([JSON.stringify(clean,null,2)],{type:'application/json'});
     requireThat(blob.size<=fileLimit,'文件过大，请缩小封面或精简正文');

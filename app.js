@@ -12,7 +12,7 @@ const state = {
   slotSel: null,
 };
 
-const DATA_V = '35';
+const DATA_V = '37';
 const GROUPS = {
   nature: '自然', ender: '末影', nether: '下界', factory: '工厂', machine: '机械',
   magic: '魔法', food: '食物', infected: '感染', plants: '植物', relics: '遗物',
@@ -58,6 +58,7 @@ function colorize(text) {
 function icon(id, size) {
   if (Special.is(id)) return `<img class="ico direct-ico direct-raw" src="./icons/items/${id.kind}.png" width="${size}" height="${size}" alt="">`;
   const organ = state.organById.get(id);
+  if (organ?.previewImage) return `<img class="ico direct-ico direct-${organ.textureMode}" src="${organ.previewImage}" width="${size}" height="${size}" alt="">`;
   const direct = organ?.textureUrl || organ?.texture;
   if (direct) {
     const mode = organ?.textureMode || 'raw';
@@ -77,20 +78,25 @@ async function boot() {
     load('organs.json'), load('scores.json'), load('cavities.json'),
     load('inventory_types.json'), load('slot_types.json'), load('events.json'), load('bonds.json'), load('atlas.json'), load('guides.json'),
   ]);
-  Object.assign(state, { atlas, organs, scores, cavities, invTypes, slotTypes, events, bonds });
-  state.bondTags = new Map();
-  bonds.forEach((b) => b.organs.forEach((id) => {
-    if (!state.bondTags.has(id)) state.bondTags.set(id, new Set());
-    state.bondTags.get(id).add(b.tag);
-  }));
-  organs.forEach((o) => state.organById.set(o.id, o));
-
+  Object.assign(state, { atlas, scores, cavities, invTypes, slotTypes });
+  indexCatalog(organs,bonds,events);
+  PreviewAccess.init(load);
   Guides.init(guides);
   initCodex();
   initBuilder();
   initBonds();
   initShell();
   initNavigation();
+}
+
+function indexCatalog(organs,bonds,events) {
+  Object.assign(state,{organs,bonds,events});
+  state.organById = new Map(organs.map(o=>[o.id,o]));
+  state.bondTags = new Map();
+  for (const b of bonds) for (const id of b.organs) {
+    if (!state.bondTags.has(id)) state.bondTags.set(id, new Set());
+    state.bondTags.get(id).add(b.tag);
+  }
 }
 
 let optic;
@@ -200,6 +206,7 @@ function initShell() {
   window.matchMedia('(max-width:860px)').addEventListener('change', closeDrawers);
   initTooltip();
   document.addEventListener('keydown', (e) => {
+    if ($('#devDialog').open) return;
     if (e.key === '/' && document.activeElement !== $('#q') && $('#view-codex').classList.contains('active')) {
       e.preventDefault();
       closeDrawers();
@@ -251,7 +258,7 @@ const groupIcons = {
   plants: 'vita_sunflower', relics: 'ancient_eternal_cold_crystal', rose: 'rose_quartz_heart', legend: 'prismarine_crown',
 };
 
-function initCodex() {
+function renderCodexFilters() {
   const groups = [...new Set(state.organs.map((o) => o.group))].sort(
     (a, b) => (Object.keys(GROUPS).indexOf(a) + 1 || 99) - (Object.keys(GROUPS).indexOf(b) + 1 || 99) || a.localeCompare(b));
   $('#groups').innerHTML = ['', ...groups].map((g) => {
@@ -273,9 +280,14 @@ function initCodex() {
   $('#scoreFilter').innerHTML = '<option value="">全部属性</option>' +
     scoreIds.map((s) => `<option value="${s}">${esc(state.scores[s]?.name || s)}</option>`).join('');
 
+}
+
+function initCodex() {
+  renderCodexFilters();
   $('#groups').addEventListener('click', (e) => {
     const target = e.target.closest('[data-g]');
     if (!target) return;
+    PreviewAccess.setFilter(false);
     state.filters.group = target.dataset.g;
     closeDrawers();
     renderGrid();
@@ -292,6 +304,7 @@ function initCodex() {
   $('#q').addEventListener('input', (e) => { state.filters.q = e.target.value.trim().toLowerCase(); renderGrid(); });
 
   $('#resetFilters').addEventListener('click', () => {
+    PreviewAccess.setFilter(false);
     state.filters = { q: '', group: '', rank: '', event: '', score: '' };
     $('#q').value = '';
     $('#eventFilter').value = '';
@@ -311,6 +324,7 @@ function initCodex() {
 function matched() {
   const f = state.filters;
   return [...state.organs].filter((o) => {
+    if (PreviewAccess.only && !o.preview) return false;
     if (f.group && o.group !== f.group) return false;
     if (f.rank !== '' && String(o.rank) !== f.rank) return false;
     if (f.event && !o.events.some((e) => e.event === f.event)) return false;
@@ -357,7 +371,7 @@ function renderGrid() {
         <span class="group-count">${items.length}</span>
       </div>
       <div class="cardgrid">${items.map((o) => `
-        <button class="card rank-${o.rank} ${o.id === state.selected ? 'sel' : ''}" data-id="${o.id}" aria-pressed="${o.id === state.selected}">
+        <button class="card rank-${o.rank} ${o.preview ? 'new-organ' : ''} ${o.id === state.selected ? 'sel' : ''}" data-id="${o.id}" aria-pressed="${o.id === state.selected}">
           <span class="card-art">${icon(o.id, 64)}</span>
           <span class="card-body">
             <span class="n">${esc(o.name)}</span>
@@ -399,7 +413,7 @@ function showDetail(id) {
           <div class="d-id">${esc(o.id)}</div>
         </div>
       </div>
-      <div class="d-tags">
+      <div class="d-tags">${o.preview ? '<span class="tag">开发中</span>' : ''}
         <span class="tag r${o.rank}">${o.rollKeys ? '可填数值' : 'R'+o.rank}</span>
         <span class="tag">${GROUPS[o.group] || o.group}</span>
         ${o.canSpawn ? '<span class="tag">可自然刷出</span>' : ''}
@@ -434,20 +448,12 @@ function renderRich(text) {
 }
 
 /* ---------- bonds ---------- */
-function initBonds() {
+function renderBondList() {
   const nav = $('#bondNav');
   const all = `<button class="chip" aria-pressed="true" data-index="-1"><span class="all-mark" aria-hidden="true"></span>全部羁绊<small>${state.bonds.length}</small></button>`;
   nav.innerHTML = all + state.bonds.map((b, i) =>
     `<button class="chip" data-index="${i}" aria-pressed="false">${icon(b.organs[0], 28)}${esc(b.name)}<small>${b.organs.length}</small></button>`).join('');
-  nav.addEventListener('click', (e) => {
-    const button = e.target.closest('[data-index]');
-    if (!button) return;
-    const index = Number(button.dataset.index);
-    $$('#bondNav button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
-    $('#bonds').classList.toggle('single', index >= 0);
-    $$('#bonds .bond').forEach((b, i) => { b.hidden = index >= 0 && i !== index; });
-    window.scrollTo(0, 0);
-  });
+  $('#bonds').classList.remove('single');
   $('#bondCount').textContent = '按装入件数计算，同名器官可叠加，容器槽不计入';
   $('#bonds').innerHTML = state.bonds.map((b) => {
     const steps = b.thresholds.length
@@ -468,6 +474,20 @@ function initBonds() {
     </article>`;
   }).join('');
 
+}
+
+function initBonds() {
+  renderBondList();
+  const nav = $('#bondNav');
+  nav.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-index]');
+    if (!button) return;
+    const index = Number(button.dataset.index);
+    $$('#bondNav button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+    $('#bonds').classList.toggle('single', index >= 0);
+    $$('#bonds .bond').forEach((b, i) => { b.hidden = index >= 0 && i !== index; });
+    window.scrollTo(0, 0);
+  });
   $('#bonds').addEventListener('click', (e) => {
     const btn = e.target.closest('.bond-organ');
     if (!btn) return;
@@ -519,9 +539,14 @@ function fitBoard() {
   if (width && grid.offsetWidth) grid.style.zoom = Math.min(1, width / grid.offsetWidth);
 }
 
-function initLibrary() {
+function renderLibraryGroups() {
   const groups = [...new Set(state.organs.map((o) => o.group))].sort((a, b) => (GROUPS[a] || a).localeCompare(GROUPS[b] || b, 'zh-CN'));
-  $('#libraryGroup').innerHTML += groups.map((g) => `<option value="${esc(g)}">${esc(GROUPS[g] || g)}</option>`).join('');
+  const selected=$('#libraryGroup').value;
+  $('#libraryGroup').innerHTML = '<option value="">全部分类</option>' + groups.map((g) => `<option value="${esc(g)}">${esc(GROUPS[g] || g)}</option>`).join('');
+  $('#libraryGroup').value=selected;
+}
+function initLibrary() {
+  renderLibraryGroups();
   $('#libraryQ').addEventListener('input', renderLibrary);
   $('#libraryGroup').addEventListener('change', renderLibrary);
   $('#libraryRank').addEventListener('change', renderLibrary);
@@ -548,7 +573,7 @@ function renderLibrary() {
   const list = state.organs.filter((o) => (!group || o.group === group) && (!q || `${o.name} ${o.id} ${o.path}`.toLowerCase().includes(q)))
     .sort((a, b) => (order === 'asc' ? a.rank - b.rank : b.rank - a.rank) || a.name.localeCompare(b.name, 'zh-CN'));
   $('#libraryCount').textContent = list.length;
-  $('#libraryList').innerHTML = list.length ? list.map((o) => `<button class="library-card rank-${o.rank}" data-id="${esc(o.id)}" type="button">${icon(o.id, 28)}<span class="library-card-body"><b>${esc(o.name)}</b><small><i class="rank-dot"></i>${esc(GROUPS[o.group] || o.group)} · ${o.rollKeys ? '可填数值' : 'R'+o.rank}</small></span></button>`).join('') : '<p class="hint">没有匹配的器官</p>';
+  $('#libraryList').innerHTML = list.length ? list.map((o) => `<button class="library-card rank-${o.rank}" data-id="${esc(o.id)}" type="button">${icon(o.id, 28)}<span class="library-card-body"><b>${esc(o.name)}</b><small><i class="rank-dot"></i>${o.preview?'开发中 · ':''}${esc(GROUPS[o.group] || o.group)} · ${o.rollKeys ? '可填数值' : 'R'+o.rank}</small></span></button>`).join('') : '<p class="hint">没有匹配的器官</p>';
 }
 
 function onDragStart(e) {
@@ -789,7 +814,7 @@ function organInfo(o, values) {
   const activation = o.activationEffects || [];
   const slots = o.slotEffects || [];
   const scores = Object.entries(values || o.scores || {});
-  const body = [`<div class="slot-detail-head">${icon(o.id, 24)}<span><b>${esc(o.name)}</b><small>${esc(GROUPS[o.group] || o.group)} · ${o.rollKeys ? '可填数值' : 'R'+o.rank}</small></span></div>`];
+  const body = [`<div class="slot-detail-head">${icon(o.id, 24)}<span><b>${esc(o.name)}</b><small>${o.preview?'开发中 · ':''}${esc(GROUPS[o.group] || o.group)} · ${o.rollKeys ? '可填数值' : 'R'+o.rank}</small></span></div>`];
   if (o.rollKeys && !scores.length) body.push('<p class="hint">尚未填写培养数值</p>');
   if (scores.length) body.push(`<div>${scores.map(([k, v]) => `<div class="total-row"><span class="muted">${esc(state.scores[k]?.name || k)}</span><span>${v > 0 ? '+' : ''}${round(v)}</span></div>`).join('')}</div>`);
   if (fx.length) body.push(`<div class="fx-text">${fx.map((t) => t.trim()).filter(Boolean).map(renderRich).join('<br>')}</div>`);

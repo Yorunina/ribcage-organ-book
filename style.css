@@ -1131,3 +1131,35 @@ body:has(#rollDialog[open]){overflow:hidden}
   .item-count{gap:9px}.item-check{min-height:32px}.item-id summary{line-height:2}
   #itemLibrary .library-card-body small{font-size:11px}
 }
+
+/* Preview access: keep the controls outside the eye's interactive bounds. */
+.dev-switch{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:6px 12px;color:#d5cfcb;background:#262422;border:1px solid #57524e;font-size:13px;font-weight:600;white-space:nowrap}
+.dev-switch::before{content:'';width:14px;height:16px;background:currentColor;clip-path:polygon(0 37%,14% 37%,14% 12%,28% 12%,28% 0,72% 0,72% 12%,86% 12%,86% 37%,100% 37%,100% 100%,0 100%,0 37%,29% 37%,71% 37%,71% 15%,29% 15%,29% 37%)}
+.dev-switch[aria-pressed=true]{color:#ffda92;border-color:#958057;background:#392f22}
+.dev-switch:is(:hover,:focus-visible),#devOnly:hover{background:#46423f;color:white}
+#devHome{position:absolute;right:clamp(16px,2.2vw,38px);top:clamp(14px,2.5vh,32px)}
+#devRail{position:sticky;bottom:0;display:flex;width:100%;border:2px solid #151413;min-height:46px;z-index:1}
+#devOnly:not([hidden]){width:100%;display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:8px 18px;color:#f5d290;background:#392f22;box-shadow:inset 0 -2px black;font-size:15px;font-weight:600}
+#devOnly[aria-pressed=true]{box-shadow:inset 4px 0 #ffda92,inset 0 -2px #18130e}
+.new-organ .card-art{position:relative}
+.new-organ .card-art::after{content:'开发中';position:absolute;right:5px;top:5px;background:#413421;color:#ffe1a2;border:1px solid #887446;padding:1px 6px;font-size:11px}
+#devDialog{width:min(396px,92vw);padding:0;background:var(--panel);color:var(--text);border:2px solid #625e58;box-shadow:0 0 0 3px #0b0b0a,0 16px 40px #0008}
+#devDialog::backdrop{background:#080707c4}
+#devForm h2{font-size:19px;padding:16px 20px;background:var(--panel-2);box-shadow:var(--edge);margin:0}
+#devForm p,#devForm label:not([hidden]){display:block;font-size:14px;line-height:1.65;margin:15px 20px}
+#devHelp{color:var(--muted)}
+#devPassword{display:block;width:100%;background:#171615;border:2px solid var(--line-hi);color:white;font-size:16px;min-height:42px;margin-top:6px;padding:6px 10px}
+#devPassword:focus{border-color:var(--accent);outline:none}
+#devForm #devError{color:#ffb2a6;margin-top:0}
+#devForm #devError:empty{display:none}
+#devForm footer{border-top:1px solid var(--line);padding:16px 21px 20px;display:flex;justify-content:flex-end;gap:12px}
+body:has(#devDialog[open]){overflow:hidden}
+@media(max-width:600px){
+  #devHome{right:12px;top:9px;font-size:12px;min-height:34px}
+  .new-organ .card-art::after{top:auto;bottom:0;left:0;right:auto;font-size:10px;padding:0 3px}
+}
+@media(max-height:550px){#devHome{top:6px;right:6px;font-size:11px;min-height:29px;gap:5px;padding:4px 7px}}
+@media(max-height:550px) and (max-width:470px){#devHome{position:static;margin-top:12px}}
+/* Only the homepage eye can reveal the locked entry. */
+body:not(.is-developer) #devRail,
+body:not(.is-developer) #view-home:not(:has(#homeEye #optic.alert)) #devHome{display:none}

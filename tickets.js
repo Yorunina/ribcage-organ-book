@@ -169,7 +169,8 @@ const Tickets = (() => {
   // QR-only compression. The table is append-only: never reorder or reuse an index.
   let idTable;
   function ids() {
-    return idTable ||= fetch('./data/ticket-ids.json?v=2').then(r=>r.json()).catch(e=>{ idTable=null;throw e; });
+    if (PreviewAccess.enabled) return PreviewAccess.ticketIds;
+    return idTable ||= fetch('./data/ticket-ids.json?v=3').then(r=>r.json()).catch(e=>{ idTable=null;throw e; });
   }
   // Mixed slot maps are self-describing. Compress the repeated field names and
   // batch parameters together; no lookup or remote storage is needed.
@@ -454,6 +455,7 @@ const Tickets = (() => {
   }
   async function open(guide=null, index=0) {
     const build=guide ? guide.stages[index].build : Cultured.current();
+    if (PreviewAccess.contains(build) && !confirm('此票包含开发中的器官，PNG 原图含未公开数据，普通模式不能完整导入。仅供内部使用，继续导出？')) return;
     if (!Object.keys(build[1]).length) return status('先放入器官，再导出构筑票。',true);
     const now=new Date();
     const date=[now.getFullYear(),now.getMonth()+1,now.getDate()].map(n=>String(n).padStart(2,'0')).join('');
