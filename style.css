@@ -1163,3 +1163,18 @@ body:has(#devDialog[open]){overflow:hidden}
 /* Only the homepage eye can reveal the locked entry. */
 body:not(.is-developer) #devRail,
 body:not(.is-developer) #view-home:not(:has(#homeEye #optic.alert)) #devHome{display:none}
+#gachaEntry{
+  position:absolute;top:clamp(14px,2.5vh,32px);left:clamp(16px,2.2vw,38px);
+  display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:7px 15px 8px 12px;
+  color:#ebded0;background:#352e2a;border:2px solid #100f0e;box-shadow:inset 0 2px #584b42,inset 0 -3px #211d1b;
+  text-decoration:none;font-size:14px;font-weight:600;letter-spacing:.04em;
+}
+#gachaEntry:is(:hover,:focus-visible){outline:2px solid #eddac6;background:#494039}
+#gachaEntry:active{box-shadow:inset 0 3px #211d1b}
+@media(max-width:600px),(max-height:550px){
+  #gachaEntry{top:8px;left:10px;gap:5px;padding:5px 9px;min-height:39px;font-size:13px}
+  #gachaEntry svg{width:22px;height:20px}
+}
+@media(max-width:470px) and (max-height:550px){
+  #gachaEntry{left:6px;top:6px;padding:5px 8px}#gachaEntry span{display:none}
+}
