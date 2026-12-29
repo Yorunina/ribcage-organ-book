@@ -388,7 +388,10 @@ body{
   --edge:inset 0 2px #504d4c,inset 0 -3px #262423;
 }
 html{color-scheme:dark;scroll-padding-top:calc(var(--bar) + 12px)}
-body{background:var(--bg);font:14px/1.55 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif}
+/* One light and one dark pixel per row, balanced for the charcoal background.
+   Paint below all content, including the existing moving halftone and eye. */
+:root{--screen-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2' shape-rendering='crispEdges'%3E%3Cpath fill='black' opacity='.21' d='M0 0h1v1H0zM1 1h1v1H1z'/%3E%3Cpath fill='white' opacity='.032' d='M1 0h1v1H1zM0 1h1v1H0z'/%3E%3C/svg%3E")}
+body{background:var(--screen-grain) 0 0/2px 2px repeat,var(--bg);font:14px/1.55 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif}
 *{scrollbar-color:#756f6d var(--bg);scrollbar-width:thin}
 button,input,textarea,select,.ico{border-radius:0}
 button:focus-visible,.slot:focus-visible{outline:2px solid white;outline-offset:2px}
@@ -621,7 +624,7 @@ body.loading .top,body:has(#view-home.active) .top,body:not(.loading) #loading{d
   position:relative;isolation:isolate;overflow:clip;
   align-items:center;justify-content:center;flex-direction:column;
   padding-block-start:calc(var(--stage)*.07);
-  background:radial-gradient(ellipse 70% 73% at 50% 47%,#2c2928 0,#242221 48%,#1c1b1a 82%,var(--bg) 100%);
+  background:var(--screen-grain) 0 0/2px 2px repeat,radial-gradient(ellipse 70% 73% at 50% 47%,#2c2928 0,#242221 48%,#1c1b1a 82%,var(--bg) 100%);
 }
 #view-home.active{display:flex}
 #bookName{
@@ -638,20 +641,11 @@ body.loading .top,body:has(#view-home.active) .top,body:not(.loading) #loading{d
 }
 #homeEye{position:relative;display:block;width:100%;height:100%;border-radius:50%;touch-action:none;-webkit-tap-highlight-color:transparent}
 #homeEye:focus-visible{outline:2px solid #bffbf1;outline-offset:5px}
-.instruments{
-  position:absolute;inset:0 auto auto -110%;width:320%;height:100%;z-index:-1;
-  pointer-events:none;color:#cfcac6;
+#optic canvas.instruments{
+  position:absolute;top:-10%;left:-110%;width:320%;height:120%;max-width:none;
+  z-index:-1;pointer-events:none;image-rendering:pixelated;
 }
-#brandIcon .instruments{display:none}
-.instruments .reference,.instruments .scale{stroke:currentColor;stroke-width:1.25;opacity:.17}
-.instruments .register{opacity:.33}
-.instruments .reference path,.instruments .rider path{vector-effect:non-scaling-stroke}
-.instruments .reference{stroke-width:1;opacity:.18}
-.instruments .scale{opacity:.37}
-.instruments .rider{color:#a9e9e4;opacity:.79}
-.height-mark{transform:translateY(calc(var(--y)*18%))}
-.width-mark{transform:translateX(calc(var(--x)*5.3%))}
-@media(prefers-reduced-motion:reduce){.instruments .rider{transform:none}}
+#brandIcon #optic canvas.instruments{display:none}
 .portals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(92vw,calc(var(--stage)*1.102));gap:min(5vw,calc(var(--stage)*.09))}
 .portals a{
   display:grid;align-items:center;grid-template-columns:var(--item) 1fr auto;gap:clamp(12px,1.15vw,24px);
@@ -682,8 +676,6 @@ body.loading .top,body:has(#view-home.active) .top,body:not(.loading) #loading{d
   #bookName{gap:2.8svh;margin-bottom:4.5svh}
   .book-sub{width:clamp(92px,26vw,114px)}
   .orbit{margin-bottom:6svh}
-  .instruments .reference,.instruments .register,.instruments .width-mark{display:none}
-  .instruments .scale{opacity:.52}
   .portals{grid-template-columns:1fr;width:min(82vw,378px);gap:clamp(13px,2svh,20px)}
   .portals a{grid-template-columns:calc(var(--item)*1.1) 1fr auto;gap:15px;font-size:16px;padding-right:16px}
   .portals a>span:nth-child(2){display:flex;align-items:center;justify-content:space-between;padding:0 0 3px}
@@ -725,7 +717,7 @@ body.loading .top,body:has(#view-home.active) .top,body:not(.loading) #loading{d
   box-shadow:0 0 30px #ff2a1da3;
 }
 #optic.alert .core:before{box-shadow:0 0 4px #ffc8a8,0 0 13px #ff2815}
-#optic.alert .rider{color:#ff7765}
+
 #optic.simple .core{filter:brightness(calc(1.09 + .29 * var(--glow,0)))}
 #optic.simple .lens::before{
   content:'';position:absolute;inset:-10%;pointer-events:none;

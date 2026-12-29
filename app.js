@@ -158,25 +158,7 @@ function initNavigation() {
     navigate(link.hash.slice(1));
   }));
   $$('.tab').forEach((t) => t.addEventListener('click', () => navigate(t.dataset.view)));
-  const eye = $('#homeEye');
-  let press;
-  eye.disabled = false;
-  const isTap = (e) => press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) <= 8;
-  eye.addEventListener('pointerdown', (e) => {
-    if (e.isPrimary && e.button === 0) press = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  });
-  eye.addEventListener('pointermove', (e) => {
-    if (e.isPrimary && !isTap(e)) press = null;
-  });
-  eye.addEventListener('pointercancel', () => { press = null; });
-  eye.addEventListener('pointerup', (e) => {
-    if (!e.isPrimary) return;
-    if (isTap(e)) optic.tap();
-    press = null;
-  });
-  eye.addEventListener('click', (e) => {
-    if (e.detail === 0) optic.tap();
-  });
+  $('#homeEye').disabled = false;
   document.body.classList.remove('loading');
   window.addEventListener('hashchange', () => restoreView(true));
   restoreView(false);

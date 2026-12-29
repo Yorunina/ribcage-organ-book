@@ -7,7 +7,7 @@
 <meta name="description" content="No Flesh Within Chest 2 · RibCage Organ Book">
 <link rel="icon" href="./optic.png">
 <link rel="preload" as="image" href="./mc/gui/kubejs_player_17.png?v=30">
-<link rel="stylesheet" href="./style.css?v=51">
+<link rel="stylesheet" href="./style.css?v=54">
 </head>
 <body class="loading">
 <p id="loading" role="status">正在载入图鉴…</p>
@@ -73,46 +73,11 @@
       </svg>
     </h1>
     <div class="orbit">
-      <button id="homeEye" aria-label="让机械眼眨眼" disabled>
+      <button id="homeEye" aria-label="轻点眨眼，长按拆解机械眼" disabled>
         <span id="optic" aria-hidden="true">
-          <svg class="instruments" viewBox="-800 -250 1600 500" fill="none">
-            <defs>
-              <pattern id="points" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.15" fill="#e2dfd7"/></pattern>
-              <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V7" stroke="currentColor" stroke-width="2"/></pattern>
-              <g id="pins" fill="currentColor">
-                <path id="row" d="M0 0h3v3H0zM9 0h3v3H9zM18 0h3v3H18z"/>
-                <use href="#row" y="9"/><use href="#row" y="18"/>
-              </g>
-              <path id="cross" stroke="currentColor" d="M-7 0H7M0-7V7"/>
-            </defs>
-            <g class="reference">
-              <path d="M-787 0H787M-626-238V235M626-238V235M-742-182H-348M348 182H742M-529 243V92M529-243V-92"/>
-              <path d="M-625 144H-504L-426 66H-254M625-144H504L426-66H254M528 182L600 110H734M600 110L694 204"/>
-              <path d="M-334-210V210M334-210V210" stroke-dasharray="2 8"/>
-            </g>
-            <g class="register">
-              <use href="#cross" x="-626" y="-182"/><use href="#cross" x="626" y="182"/>
-              <use href="#cross" x="-529" y="144"/><use href="#cross" x="529" y="-144"/>
-              <use href="#pins" x="-687" y="-116"/><use href="#pins" x="666" y="95"/>
-              <path fill="url(#hatch)" d="M-514-186h68v8h-68zM445 178h68v8h-68z"/>
-              <path fill="url(#points)" d="M-753 20h290v111h-290zM464-132h290v111H464z"/>
-            </g>
-            <g class="scale">
-              <path d="M-334-102V102M334-102V102M-418 0H-252M252 0H418"/>
-              <path d="M-334-94V94M334-94V94" stroke-width="7" stroke-dasharray="1 9"/>
-              <path d="M-334-100V100M334-100V100" stroke-width="14" stroke-dasharray="1 49"/>
-              <path d="M-346 0h24M322 0h24M-284-6V6M284-6V6"/>
-            </g>
-            <g class="rider height-mark">
-              <path fill="currentColor" d="M-326-4l7 4-7 4zM326-4l-7 4 7 4z"/>
-              <path stroke="currentColor" d="M-317 0H-265M317 0H265"/>
-            </g>
-            <g class="rider width-mark">
-              <path fill="currentColor" d="M-464-3h6v6h-6zM458-3h6v6h-6z"/>
-            </g>
-          </svg>
           <span class="ceramic"><span class="lens"><span class="core"></span></span></span>
           <canvas></canvas>
+          <canvas class="instruments" width="480" height="180" aria-hidden="true"></canvas>
         </span>
       </button>
     </div>
@@ -277,7 +242,7 @@
   <div class="list" id="pickList"></div>
 </div></dialog>
 
-<script src="./optic.js?v=6"></script>
+<script src="./optic.js?v=9"></script>
 <script src="./vendor/qrcode.js?v=1"></script>
 <script src="./vendor/jsQR.js?v=1"></script>
 <script src="./access.js?v=2"></script>
@@ -285,6 +250,6 @@
 <script src="./cultured.js?v=3"></script>
 <script src="./tickets.js?v=9"></script>
 <script src="./guides.js?v=9"></script>
-<script src="./app.js?v=45"></script>
+<script src="./app.js?v=46"></script>
 </body>
 </html>

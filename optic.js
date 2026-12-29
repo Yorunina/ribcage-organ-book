@@ -1,372 +1,542 @@
 'use strict';
 
-const opticalShader = `#version 300 es
-precision highp float;
-uniform vec2 gaze;
-uniform vec4 motor;
-uniform float pixel;
-uniform float alarm;
-uniform float direct;
-uniform float printCells;
-uniform vec2 inkShift;
-uniform sampler2D mark;
-in vec2 uv;
-out vec4 frag;
-const float PI=3.14159265;
-const float TAU=6.2831853;
-const vec3 black=vec3(.009,.017,.036);
-const vec3 cyan=vec3(.37,.925,.886);
-vec3 lampColor(){return mix(cyan,vec3(1.,.105,.047),alarm);}
-const vec3 L=vec3(-.475,.72,.506);
-float sat(float x){return clamp(x,0.,1.);}
-float blend(float a,float b,float x){float t=sat((x-a)/(b-a));return t*t*(3.-2.*t);}
-float edge(float x){return blend(-pixel*.60,pixel*.60,x);}
-float stroke(float x,float w){return edge(w-abs(x));}
-float square(float x){return x*x;}
-float gauss(float x){return exp(-x*x);}
-float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
-float noise(vec2 p){vec2 q=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(q),hash(q+vec2(1,0)),f.x),mix(hash(q+vec2(0,1)),hash(q+1.),f.x),f.y);}
-float box(vec2 p,vec2 b,float r){vec2 d=abs(p)-b+r;return min(max(d.x,d.y),0.)+length(max(d,0.))-r;}
-mat2 rot(float a){float s=sin(a),c=cos(a);return mat2(c,s,-s,c);}
-float repeatAt(float a,float n){return fract(a*n/TAU+.5)-.5;}
-float hex(vec2 p){p=abs(p);return max(p.y,dot(p,vec2(.8660254,.5)));}
-float lamp(vec3 n,vec2 pos,vec2 size,float s,float angle){vec2 p=rot(angle)*(n.xy-pos);return blend(s,-s,box(p,size,min(size.x,size.y)*.48))*blend(.08,.36,n.z);}
-vec3 studio(vec3 n,float gloss){
-  vec3 spec=vec3(.83,.94,1.)*pow(1.-abs(n.z),3.)*(.28+.19*n.y);
-  spec+=vec3(1.,.997,.95)*(lamp(n,vec2(-.36,.57),vec2(.25,.07),.135*gloss,.41)*.46+lamp(n,vec2(-.68,.31),vec2(.054,.21),.08*gloss,.52)*.13);
-  spec+=vec3(.48,.69,1.)*lamp(n,vec2(.66,-.38),vec2(.25,.045),.09*gloss,.89)*.42;
-  spec+=vec3(.67,.85,1.)*lamp(n,vec2(.86,.16),vec2(.022,.26),.06*gloss,-.18)*.23;
-  return spec;
-}
-vec3 alloy(vec3 n,float polish){
-  vec3 r=reflect(vec3(0,0,-1),n);
-  float f=r.y+.23*r.x;
-  vec3 b=mix(vec3(.045,.068,.109),vec3(.39,.48,.54),sat(f*.7+.38));
-  b+=vec3(.44,.52,.55)*gauss((f-.68)*7.)+vec3(.55,.64,.78)*gauss((f+.55)*14.);
-  b+=vec3(.41,.65,.86)*gauss((r.x-.81)*11.)*.55;
-  b+=vec3(.71,.74,.64)*gauss((r.x+.68)*15.)*.66;
-  return b*polish*.81+studio(n,1.)*.34;
-}
-vec3 inset(vec3 c,float d,float side,float w){
-  c*=1.-.27*gauss(d/(w*2.7));
-  c=mix(c,c*.54+vec3(.41,.45,.49)*sat(side),stroke(d-w*1.39,w*.44));
-  c=mix(c,c*.4+vec3(.4,.46,.49)*sat(-side),stroke(d+w*1.39,w*.42));
-  return mix(c,black*.65,stroke(d,w));
-}
-vec3 fastener(vec3 c,vec2 p,float radius){
-  vec2 u=p/radius;float d=length(u);
-  float b=dot(normalize(u+1e-5),vec2(-.6,.8));
-  vec3 metal=vec3(.32,.39,.44)*(.86+.55*b+.36*u.x);
-  metal+=vec3(.38,.43,.49)*stroke(d-.76,.07)*sat(b+.5);
-  metal=mix(metal,black*.45,blend(.37,.31,hex(rot(.28)*u)));
-  c=mix(c,vec3(.33,.36,.4)-b*.31,edge((1.17-d)*radius));
-  c=mix(c,black,edge((1.-d)*radius));
-  return mix(c,metal,edge((.81-d)*radius));
-}
-vec3 hull(vec3 s,vec3 n,float r){
-  float h=s.y+.096+.097*blend(.40,.84,s.z);
-  float l=dot(n,L),nv=n.z;
-  float key=blend(-.56,1.02,l);
-  float fill=blend(-.92,.49,l);
-  vec3 white=mix(vec3(.265,.274,.287),vec3(.725,.733,.716),key);
-  vec3 grey=mix(vec3(.308,.316,.32),vec3(.632,.645,.649),fill);
-  vec3 c=mix(grey,white,edge(h));
-  c+=vec3(.118,.11,.10)*gauss((n.y+.8)*4.4)*sat(.73-.34*n.x);
-  c*=.55+.45*blend(.04,.66,nv);
-  c+=vec3(.062,.074,.082)*gauss((nv-.24)*8.)*(.62+.38*n.x);
-  c+=studio(n,1.65)*.265;
-  c*=.82+.18*blend(0.,.08,abs(h));
-  float seam=abs(h)-.052;
-  if(seam<.017){
-    vec3 mid=alloy(normalize(n+vec3(0.,h*6.,0.)),.5)*.58;
-    mid=mix(mid,black,stroke(h,.018));
-    float slots=stroke(repeatAt(atan(s.z,s.x),96.),.162);
-    mid+=vec3(.12,.16,.18)*slots*stroke(h,.010);
-    c=mix(c,mid,edge(-seam));c=inset(c,seam,sign(h)*.85,.006);
-  }
-  float port=length(vec2(s.z,s.y+.092));
-  if(port<.325){
-    c=inset(c,port-.292,-s.y*3.,.005);
-    c=mix(c,alloy(n,.42),edge(.262-port));c=mix(c,black,edge(.24-port));
-    c=mix(c,alloy(n,.82),edge(.204-port));c=mix(c,vec3(.02,.04,.076),edge(.133-port));
-    c+=lampColor()*(stroke(port-.145,.008)+.16*gauss((port-.145)/.025))*motor.z;
-  }
-  if(s.z>.05){
-    float channel=abs(s.x)-(.335+.34*s.z+.045*blend(.58,.36,s.z));
-    if(abs(s.y)>.34)c=inset(c,channel,.36+sign(s.x)*.57,.0034);
-    vec2 p=vec2(abs(s.x),s.y);
-    c=fastener(c,p-vec2(.712,.278),.032);
-    c=fastener(c,p-vec2(.644,-.467),.032);
-    c=fastener(c,p-vec2(.067,-.795),.021);
-    if(abs(s.x)<.34&&s.y>.65){
-      vec2 rail=vec2(s.x,s.y+.19*s.x*s.x-.793);
-      float e=box(rail,vec2(.128,.022),.019);
-      c=inset(c,e,-rail.y*45.,.0033);c=mix(c,black,edge(-e));
-      c+=lampColor()*(edge(-box(rail,vec2(.084,.006),.005))*.97+.30*gauss(length(rail*vec2(1.,5.))/.114))*motor.z;
-    }
-    if(s.x>.63&&s.y>-.04&&s.y<.17){
-      vec2 v=rot(-.17)*(s.xy-vec2(.826,.04));
-      v.x+=v.y*.08;
-      if(abs(v.x)<.085){v.x=mod(v.x+.021,.042)-.021;float vent=box(v,vec2(.009,.05),.009);c=inset(c,vent,-.65,.0028);c=mix(c,black,edge(-vent));}
-    }
-    if(s.x<-.66&&s.y>-.07&&s.y<.22){
-      vec2 u=vec2(s.z+.054*s.y,s.y);vec2 idUV=(u-vec2(.575,.051))/vec2(.294,-.13)+.5;
-      if(all(greaterThan(idUV,vec2(0.)))&&all(lessThan(idUV,vec2(1.))))c*=1.-texture(mark,idUV).r*.73;
-    }
-    if(s.y<-.32){
-      vec2 sl=rot(-.23)*(vec2(abs(s.x),s.y)-vec2(.34,-.766));
-      if(abs(sl.x)<.123){sl.x=mod(sl.x+.0175,.035)-.0175;float groove=box(sl,vec2(.008,.052),.007);c=inset(c,groove,.24,.003);c=mix(c,black,edge(-groove));}
-    }
-  }
-  c*=1.-.47*exp(-max(0.,r-.692)*27.);
-  c+=lampColor()*exp(-max(0.,r-.67)*16.)*motor.z*(.046+.104*sat(-s.y));
-  c=mix(c,vec3(.008,.012,.022),.45*blend(.19,.018,nv));
-  return c;
-}
-vec3 collar(vec3 n,vec3 s,mat3 basis,float r){
-  float a=atan(s.y,s.x);
-  vec3 dir=vec3(s.xy/r,0),rad=basis*dir;
-  float lateral=dot(rad,L);
-  float cut=abs(repeatAt(a+.524,6.));
-  vec3 steel=alloy(normalize(mix(n,rad,.42)),.99);
-  vec3 c=black;
-  if(r>.684){c=mix(alloy(normalize(n+rad*.25),.59),black,edge(r-.698));}
-  else if(r>.668){c=vec3(.016,.024,.045)+steel*.07;}
-  else if(r>.644){
-    float t=(r-.644)/.024;c=alloy(normalize(n+rad*(t*1.13-.54)),.98)*(.42+.57*sin(t*PI));
-    c*=.92+.08*sin(1700.*r);
-  }else if(r>.602){
-    c=vec3(.063,.092,.139)+alloy(n,.36)*(.65+.34*lateral);
-    c*=.97+.03*sin(r*1300.);
-    c*=1.-.88*stroke(cut,.008);
-    if(cut>.438)c=fastener(c,vec2(cut-.5,r-.624),.013);
-    float arc=stroke(r-.622,.004)*blend(.32,.305,cut);
-    c=mix(c,black,arc);
-    float dt=abs(repeatAt(a+1.57,3.));
-    c+=lampColor()*(arc*blend(.109,.10,dt)*.92+gauss((r-.622)*51.)*blend(.14,.09,dt)*.25)*motor.z;
-  }else if(r>.582){
-    float f=repeatAt(a-.19*motor.x,137.);c=(.30+.37*blend(-.39,.4,f))*steel*blend(.582,.592,r);
-  }else if(r>.537){
-    float b=a-motor.x*.25;
-    c=vec3(.026,.05,.076)+.073*steel;
-    float major=stroke(repeatAt(b,24.),.022),minor=stroke(repeatAt(b,120.),.071);
-    c+=vec3(.46,.59,.62)*max(major*stroke(r-.561,.010),minor*.65*stroke(r-.567,.005));
-    c+=steel*stroke(r-.58,.0018);
-  }else{c=alloy(normalize(n+rad*(r-.531)*73.),.96);}
-  c+=lampColor()*gauss((r-.52)*29.)*.11*motor.z;
-  return c;
-}
-float fiber(vec2 u){return noise(u)*.53+noise(u*vec2(2.5,1.58))*.31+noise(u*vec2(6.1,3.1))*.16;}
-vec3 retina(vec2 p,float focus){
-  float r=length(p),a=atan(p.y,p.x);
-  float ang=a+.20*focus;
-  float bore=.403-.166*focus;
-  float f=(r-bore)/(.885-bore);
-  float grain=sin(ang*13.)+.5*sin(ang*25.)+.3*cos(ang*43.);
-  float tw=2.8*f+grain*1.3;
-  vec2 q=vec2(ang*48.38+.6*sin(tw)+.47*sin(ang*11.-f),f*3.6);
-  float ridges=fiber(q);
-  float cells=fiber(vec2(ang*17.,f*7.+grain*.7));
-  float splines=sin(ang*154.+1.5*sin(tw)+.45*sin(ang*45.));
-  float k=sat((ridges-.44)*1.9+.58+.09*splines+.20*(cells-.5)+.04*grain);
-  float corona=gauss((f-.14-ridges*.12)*6.6);
-  float span=blend(-.13,.12,f)*blend(1.05,.49,f);
-  float l=(.26+.60*k+.42*corona)*span;
-  vec3 c=mix(vec3(.006,.058,.11),vec3(.035,.67,.69),sat(l*1.2));
-  c+=vec3(.21,.36,.31)*l*l;
-  c+=vec3(.34,.68,.59)*pow(k,4.)*span*(.25+.48*corona);
-  c*=.68+.33*blend(.67,-.43,p.y)+.11*sin(a*5.);
-  c+=vec3(.04,.2,.26)*gauss((r-.75)*9.);
-  float facet=repeatAt(ang+.15*f,32.);
-  c*=1.-.71*stroke(facet,.021)*blend(.54,.91,r);
-  c+=vec3(.22,.72,.71)*stroke(r-.767,.004)*blend(.35,.29,abs(facet));
-  c+=vec3(.15,.57,.57)*stroke(r-.852,.008)+vec3(.07,.26,.32)*stroke(r-.812,.003);
-  float leaf=repeatAt(ang+f*.36,11.);
-  float pupil=bore*(1.+.016*leaf*leaf*4.);
-  c=mix(c,c*.13+vec3(.008,.055,.079)+.1*leaf,blend(.133,.058,f));
-  float glow=max(c.g,c.b*.89);
-  vec3 crimson=vec3(glow*1.26,.048*glow+.24*c.r*glow,.105*glow+.055*c.r);
-  c=mix(c,crimson,alarm);
-  c+=lampColor()*(gauss((r-pupil-.036)*115.)*.71+.3*gauss((r-pupil-.04)*22.));
-  c*=1.10+direct*(.04+.31*k*k);
-  c+=mix(vec3(.60,.93,.91),vec3(1.,.24,.12),alarm)*direct*(.16+.35*corona)*k*k*span;
-  vec3 pit=vec3(.006,.012,.03)+vec3(.021,.062,.093)*square(r/bore);
-  pit+=vec3(.033,.125,.158)*gauss((r/bore-.9)*46.)*sat(-p.y/bore);
-  return mix(pit,c,blend(-pixel,pixel,r-pupil));
-}
-vec3 optics(vec3 s,vec3 ray,mat3 basis){
-  float focus=motor.x,blink=motor.y;
-  vec2 q=(s.xy+ray.xy*(.853-s.z)/ray.z)/.521;
-  float d=length(q),angle=atan(q.y,q.x);
-  vec2 p=q*(.995-.039*(1.-d*d))-.087*ray.xy/ray.z;
-  float phi=angle+.69*d-.91*blink+.08*focus;
-  float blade=repeatAt(phi,9.);
-  float hole=(.888-.04*focus)*(1.-blink)*(1.+.225*blade*blade)-.009;
-  vec3 c=vec3(0.);
-  if(d<hole+.016){
-    c=retina(p,focus);
-    c*=.36+.64*blend(hole,hole-.106,d);
-    c*=1.-.63*blink;
-  }
-  if(d>hole-.01){
-    vec3 metal=vec3(.067,.097,.147)+vec3(.20,.27,.35)*(.5+blade)*(.53+.19*sin(angle*2.-blink)+.18*q.y);
-    metal*=.96+.04*sin((phi+2.*d)*175.);
-    metal*=.42+.58*blend(-.5,-.29,blade);
-    metal+=vec3(.24,.3,.35)*gauss((blade-.47)*57.);
-    metal*=1.-.72*gauss((abs(blade)-.5)*93.);
-    metal+=lampColor()*.39*gauss((d-hole)*96.)*(1.-blink);
-    c=mix(c,metal,blend(-.007,.007,d-hole));
-  }
-  vec3 g=basis*vec3(q*.68,sqrt(max(0.,1.-.4624*d*d)));
-  c*=.48+.52*blend(.995,.88,d);
-  c+=mix(vec3(.006,.058,.123),vec3(.15,.008,.012),alarm)*(.5-.5*q.y);
-  c+=mix(vec3(.03,.31,.35),vec3(.49,.035,.012),alarm)*gauss((d-.84)*6.)*sat(-q.y)*(1.-blink);
-  c+=vec3(.12,.25,.42)*gauss((d-.96)*45.)+.36*lampColor()*gauss((d-.988)*140.);
-  float top=lamp(g,vec2(-.255,.374),vec2(.182,.074),.018,.48);
-  top+=lamp(g,vec2(-.49,.238),vec2(.05,.063),.022,.54)*.73;
-  vec3 light=vec3(.84,.97,1.);
-  c+=light*(top*.26+lamp(g,vec2(-.316,.33),vec2(.24,.13),.16,.51)*.13);
-  c+=light*(lamp(g,vec2(-.29,.335),vec2(.054,.037),.017,.50)*.66+lamp(g,vec2(-.35,.266),vec2(.014,.014),.009,.48)*.79);
-  c+=vec3(.51,.81,1.)*(lamp(g,vec2(.395,-.36),vec2(.19,.023),.018,.8)*.29+lamp(g,vec2(.37,-.30),vec2(.20,.01),.024,.79)*.16);
-  c+=vec3(.26,.50,.78)*lamp(g,vec2(.55,.03),vec2(.01,.18),.021,-.22)*.32;
-  c+=vec3(.064,.088,.13)*blend(.10,.235,g.y-g.x*.16+g.x*g.x*.31);
-  c+=vec3(.19,.47,.64)*gauss((length(g.xy-vec2(.023,.072))-.476)*95.)*sat(-g.y*2.)*.43;
-  return c;
-}
-vec3 halftone(vec3 color,float radius){
-  // Offset the print screen only. The sphere, optics and silhouette stay fixed.
-  vec2 grid=uv*(.67*printCells)+inkShift;
-  vec2 p=abs(fract(grid)-.5)*2.;
-  float d=p.x+p.y-1.;
-  // Diamond coverage; stagger the two junctions to make short ink bridges.
-  float threshold=.5+d*(1.-.5*abs(d));
-  float crossing=(p.x-p.y)*(.5-hash(floor(grid+.5)));
-  threshold+=.24*crossing*(1.-abs(d));
-  float grain=hash(floor(grid*7.))-.5;
-  float tone=max(color.r,max(color.g,color.b));
-  float feather=.86*printCells*pixel;
-  float dots=smoothstep(-feather,feather,tone-threshold+.11*grain);
-  float density=mix(.30,.65,smoothstep(.48,.77,radius));
-  density*=smoothstep(.04,.16,radius)*mix(.75,1.,smoothstep(35.,49.,printCells));
-  vec3 screened=color*(dots/max(.17,tone));
-  return mix(color,screened,density*smoothstep(.075,.23,tone));
-}
-void main(){
-  vec2 v=uv*1.034;
-  float dist=length(v);if(dist>1.+pixel){frag=vec4(0.);return;}
-  vec3 n=vec3(v,sqrt(max(0.,1.-dot(v,v))));
-  vec2 direction=gaze*vec2(.519,-.466);
-  vec3 axis=normalize(vec3(direction,sqrt(1.-dot(direction,direction))));
-  vec3 right=normalize(vec3(axis.z,0.,-axis.x));
-  mat3 basis=mat3(right,cross(axis,right),axis);
-  vec3 s=transpose(basis)*n,ray=transpose(basis)*vec3(0.,0.,1.);
-  float r=length(s.xy);
-  vec3 c;
-  if(s.z<=0.||r>.7)c=hull(s,n,r);
-  else if(r>.521)c=collar(n,s,basis,r);
-  else c=optics(s,ray,basis);
-  c+=mix(vec3(.026,.102,.125),vec3(.2,.022,.01),alarm)*motor.w*exp(-square(r/.73));
-  c+=vec3(.24,.016,.005)*alarm*(1.-motor.y)*gauss((r-.51)*8.5);
-  float openLens=square(1.-motor.y)*blend(.08,.23,r);
-  float scatter=(.26*gauss((r-.44)*5.9)+.095*gauss((r-.39)*3.6))*blend(.26,.48,r);
-  c+=mix(vec3(.13,1.,.93),vec3(1.,.084,.023),alarm)*scatter*(.13+direct)*openLens;
-  float knee=.65+(.045+.095*direct)*openLens*blend(.55,.4,r);
-  vec3 peak=max(c-knee,vec3(0.));
-  c=min(c,vec3(knee))+peak/(1.+peak/(1.-knee));
-  if(printCells>0.)c=halftone(c,r);
-  c+=.017*(hash(gl_FragCoord.xy)-.5);
-  frag=vec4(clamp(c,0.,1.),1.-blend(1.-pixel*.61,1.+pixel*.61,dist));
-}`;
-
 function createOptic(unit) {
-  const canvas = unit.querySelector('canvas');
-  function renderer(){
-    const gl=canvas.getContext('webgl2',{antialias:false,alpha:true,premultipliedAlpha:false});
-    if(!gl) return null;
-    const program=gl.createProgram();
-    function attach(kind,code){
-      const shader=gl.createShader(kind);
-      gl.shaderSource(shader,code.trim());gl.compileShader(shader);
-      if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
-      gl.attachShader(program,shader);
-    }
-    attach(gl.VERTEX_SHADER,`#version 300 es
-      out vec2 uv;
-      void main(){uv=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(uv,0.,1.);}`);
-    attach(gl.FRAGMENT_SHADER,opticalShader);
-    gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-    gl.useProgram(program);
-    const label=document.createElement('canvas');label.width=512;label.height=160;
-    const ink=label.getContext('2d');ink.fillStyle='#fff';ink.font='bold 94px Arial';ink.textAlign='center';ink.fillText('RC–01',256,102);
-    for(let i=0;i<30;i++)ink.fillRect(111+i*9.8,120,i%3?4:7,13);
-    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,label);gl.generateMipmap(gl.TEXTURE_2D);
-    const u=name=>gl.getUniformLocation(program,name),g=u('gaze'),m=u('motor'),px=u('pixel'),alarm=u('alarm');
-    const direct=u('direct'),cells=u('printCells'),shift=u('inkShift');
-    return (x,y,f,b,l,h,size,red,glow) => {
-      if (size !== canvas.width) {
-        canvas.width=canvas.height=size;
-        gl.viewport(0,0,size,size);
-        gl.uniform1f(px,2.068/size);
-      }
-      gl.uniform2f(g,x,y);
-      gl.uniform4f(m,f,b,l,h);
-      gl.uniform1f(alarm,red);
-      gl.uniform1f(direct,glow);
-      gl.uniform1f(cells,small?0:printCells);
-      gl.uniform2fv(shift,inkSteps[inkFrame]);
-      gl.drawArrays(gl.TRIANGLES,0,3);
-    };
-  }
-  const clock = () => performance.now() / 1000;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  // Four held impressions per 800 ms, in fractions of a cell.
-  const inkSteps = [[0, 0], [-.043, .032], [.024, -.045], [.049, .036]];
-  let inkFrame = 0, inkTimer;
-  const ease = x => { const a = Math.min(1, Math.max(0, x)); return a * a * (3 - 2 * a); };
-  const eye = { x: -.28, y: .055, vx: 0, vy: 0, focus: .21, blink: 0, glow: 0 };
-  let tx = eye.x, ty = eye.y, near = eye.focus, last = clock(), active = last, blinkAt = -50;
-  let small = false, frame = 0, size = 0, printCells = 0, flight;
-  let draw;
-  function simple() {
-    unit.classList.add('simple');
-    canvas.hidden = true;
-    draw = null;
-  }
-  try { draw = renderer(); } catch (error) { console.warn(error); }
-  if (!draw) simple();
-  canvas.addEventListener('webglcontextlost', simple);
+const eye=document.getElementById('homeEye'), canvas=unit.querySelector('canvas');
+const W=320,H=224,X=W/2,Y=H/2;
+const ctx=canvas.getContext('2d'), pixels=new Uint32Array(W*H);
+let small=false, flight, raf=0, diameter=0;
+if(!ctx){canvas.hidden=true;unit.classList.add('simple')}
+canvas.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);image-rendering:pixelated;max-width:none';
+eye.style.webkitTouchCallout='none';
+const {sin,cos,atan2,abs,sqrt,min,max,round,floor,ceil,PI}=Math, TAU=2*PI;
+const clamp=(x,lo=0,hi=1)=>min(hi,max(lo,x));
+const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
+const repeat=(a,n)=>a*n/TAU-round(a*n/TAU);
+const hash=n=>{n=Math.imul(n^0x755fa57d,0x45d9f3b);n=Math.imul(n^(n>>>16),0x45d9f3b);return ((n^(n>>>16))>>>0)/4294967296};
+const rgb=s=>{const c=parseInt(s,16);return (0xff000000|c>>16|(c&0xff00)|((c&255)<<16))>>>0};
+const pal=s=>s.split(' ').map(rgb);
+const ink=rgb('050811');
+const steel=pal('070b16 0d1423 172337 23354a 364e62 526c7e 7794a2 a4b9bd daebe7 ffffea');
+const bone=pal('161f32 26344b 394966 546781 758798 9da9ac bdc3ba d6d5bf eee6ce fff7db fffff1');
+const brass=pal('331e2b 663537 a14b32 d27237 f49a40 ffc56a fff4b6');
+const red=pal('250913 420c19 641320 841428 ab1923 d51c21 f32c22 ff4930 ff7757 ffb996 fff5db');
+let blue;
+const cyan=pal('051228 092342 093561 084c7b 096e9b 0699b6 0abfc9 23e1db 64fff0 b4ffef f3fff6');
+const p=(list,i)=>list[clamp(floor(i),0,list.length-1)];
+const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const stipple=(x,y)=>bayer[(x&3)+4*(y&3)]/16-.47;
+let turnX=0,turnY=0,front=1, bob=0, slide=0, light=0, focus=0, lid=0, rotor=0;
 
-  function wake() {
-    clearTimeout(inkTimer);
-    active = clock();
-    if (!frame) frame = requestAnimationFrame(tick);
+// 轴向精灵：各片为独立的实心或镂空圆片。只记录每个像素最后覆盖它的精灵，
+// 对可见像素再着色，避免在每一帧重复绘制几十层完全被遮住的金属。
+const stack=[null], owner=new Uint16Array(W*H);
+function slice(z,outer,inner,paint,group=0){stack.push({z,outer,inner,paint,group,cx:0,cy:0})}
+const R=72;
+for(let z=-71;z<=51;z++)slice(z,sqrt(R*R-z*z),0,hull);
+slice(51,51,0,socket);
+for(let z=52;z<=55;z++)slice(z,51-(z-52)*.6,41,flange);
+for(let z=52;z<=59;z++)slice(z,37-(z%3===0?1:0),0,conduit);
+for(let z=54;z<=60;z++)slice(z,41.5-(z%2),0,drum,1);
+slice(61,40.5,0,diaphragm,1);
+for(let z=57;z<=63;z++)slice(z,46-(z%3===0?1:0),35,knurl,2);
+for(let z=64;z<=68;z++)slice(z,48-max(0,z-66)*.8,34,bezel,2);
+slice(69,44,34,face,2);
+slice(70,36,34,lip,2);
+
+// 将圆片倾斜为椭圆，按片深平移，再用水平像素段盖印。与各片的轴向深度同序。
+const shifts=[0,0,0];
+function project(){
+  owner.fill(0);
+  const q=1-turnY*turnY, slope=-turnX*turnY/q, ax=front/sqrt(q);
+  const gap=slide*65;
+  shifts[0]=-gap*1.09;shifts[1]=-gap*.06;shifts[2]=gap*.91;
+  for(let id=1;id<stack.length;id++){
+    const s=stack[id], d=s.z+shifts[s.group];
+    const cx=s.cx=X+turnX*d, cy=s.cy=Y+bob+turnY*d;
+    const r=s.outer*s.outer, hole=s.inner*s.inner, h=s.outer*sqrt(q);
+    for(let j=ceil(cy-h-.5),j1=floor(cy+h-.5);j<=j1;j++){
+      const dy=j+.5-cy, row=j*W, x=cx+dy*slope-.5, yy=dy*dy/q;
+      const a=ax*sqrt(max(0,r-yy)), start=row+ceil(x-a), end=row+floor(x+a)+1;
+      if(yy>=hole)owner.fill(id,start,end);
+      else{const b=ax*sqrt(hole-yy);owner.fill(id,start,row+ceil(x-b));owner.fill(id,row+floor(x+b)+1,end)}
+    }
   }
-  function resize() {
-    const diameter = unit.clientWidth;
-    size = Math.round(Math.min(1152, diameter * Math.max(small ? 2.5 : 1.8, devicePixelRatio)));
-    printCells = diameter / Math.min(8, Math.max(6, diameter / 49));
-    wake();
+}
+
+// 喷漆壳体。材质坐标随球转动；高光与投影网点留在观察者的坐标系。
+function bolt(x,y,r){
+  const d=sqrt(x*x+y*y)/r;
+  if(d>1.18)return 0;
+  if(d>1)return y>0?bone[8]:bone[2];
+  if(d>.68)return ink;
+  if(abs(x+.7*y)<.58)return steel[1];
+  return y<0?steel[7]:steel[4];
+}
+const serial=['1110010','1010110','1010010','1010010','1110111'];
+function hull(x,y,r,z,i,j){
+  const u=(i+.5-X-turnX*shifts[0])/R,v=(j+.5-Y-bob-turnY*shifts[0])/R;
+  const n=sqrt(max(0,1-u*u-v*v));
+  // 修正整像素层距对贴花的形变。
+  const f=turnX*u+turnY*v+front*n;
+  const adjust=(z-f*R)/front; x+=turnX*adjust;y+=turnY*adjust;
+  const a=abs(x), h=y-5-6*clamp(f), l=-.49*u-.73*v+.47*n;
+  const d=stipple(i,j-bob), t=atan2(f,x/R);
+  let k=4.6+4.2*l+.45*d-1.6*max(0,.5-n);
+  if(h>0)k-=.62;
+  if(l>.87&&v<-.24)k+=.65;
+  if(l<-.14&&v>.46)k+=.69;
+  if(n<.39)k-=.95;
+  if(n<.23)k=2.1+1.05*l+(u>.32?2:0)+.35*d;
+  if(n<.14)k=(v<.25?6.7:4)+.55*l;
+  if(n<.075)k=1;
+  if(n>.28&&l>.84&&abs(v+.50-.42*(u+.53))<.09&&u<-.12)k=10;
+  if(n>.27&&n<.36&&v>.1&&u>.14)k+=1.65;
+  if(f>.60)k-=1.7*ease((f-.60)*9);
+  const port=sqrt(f*f*R*R+(y-5)*(y-5));
+  if(a>57&&port<21){
+    const theta=atan2(y-5,f*R), side=cos(theta+.8);
+    if(port>19.5)return p(bone,k-1);
+    if(port>18)return ink;
+    if(port>15.2)return p(steel,5+side*2);
+    if(port>12.3)return steel[1];
+    if(port>10.5)return abs(repeat(theta,4))<.07?steel[1]:blue[7];
+    if(port>8)return ink;
+    if(port>5.8)return p(steel,4+side*2);
+    return abs(y-5)<1.1?ink:steel[2];
   }
-  function aimAt(x, y) {
-    const r = unit.parentElement.getBoundingClientRect();
-    const dx = x - r.left - r.width / 2, dy = y - r.top - r.height / 2;
-    const distance = Math.hypot(dx, dy);
-    const span = small ? 335 : r.width * .45;
-    const factor = (small ? .70 : 1) / Math.hypot(span, distance);
-    tx = dx * factor;
-    ty = dy * factor;
-    near = 1 - ease((distance / r.width - .03) / .69);
-    wake();
+  const belt=abs(h);
+  if(belt<7.3){
+    if(belt>6.1)return p(bone,k+(h>0?1.5:-1.6));
+    if(belt>4.6||belt<.8)return ink;
+    if(belt>3.1)return p(steel,2+l+(h>0?1:0));
+    const tooth=repeat(t,66);
+    if(abs(tooth)<.185)return f>.48&&f<.59?brass[h>0?4:3]:steel[h>0?4:3];
+    return steel[1];
   }
-  function blink() {
-    wake();
-    blinkAt = active;
+  // 折线接缝、倒角与中央检修盖。
+  const line=a-21-20*f-(h>0?3:0)-3*ease((abs(y)-48)/5);
+  if(abs(line)<2.5){
+    if(abs(line)<.74)return steel[1];
+    k+=line>.74?1.25:-1.75;
   }
+  if(f<-.13){const seam=abs(f+.26)*R;if(seam<1.2)return ink;if(seam<3)k-=2}
+  if(f>0){
+    const screw=bolt(a-53,y+22,3.1)||bolt(a-48,y-36,2.7)||bolt(a-10,y-61,2.1);
+    if(screw)return screw;
+    if(y< -49){
+      const rail=max(a-10,abs(y+58-.012*a*a)-2.7,a+abs(y+58-.012*a*a)-10.9);
+      if(rail<1.15)return rail>0?bone[y< -58?4:9]:rail> -1?ink:rail< -1.5&&a<6.6?blue[8]:steel[2];
+      if(abs(y+54)<.7&&a<4)return steel[4];
+    }
+    if(y>46&&y<63){
+      const s=y-55+.41*(a-24), g=a-23-.25*s;
+      if(abs(g)<9.6&&abs(s)<4.4){
+        const e=g-4*round(g/4);
+        if(abs(e)<1.18&&abs(s)<3.55)return ink;
+        if(e>1.1||s>3.45)k+=1.45;else k-=1.2;
+      }
+    }
+    if(x>50&&x<68&&y> -11&&y<1){
+      const w=x-.28*y-60;
+      if(abs(w)<6.2&&abs(y+5)<4.2){
+        if(abs(w-4*round(w/4))<1.19)return steel[0];
+        k+=1;
+      }
+    }
+    if(x< -51&&x> -67){
+      const row=floor((y+7.7)/1.26),col=floor((2.54-t)*52+3.5);
+      if(serial[row]?.[col]==='1')return steel[2];
+      if(row===6&&col>=0&&col<7)return brass[3];
+    }
+    if(line>3&&line<11&&y< -33&&y> -48&&f>.14){
+      if(abs(y+.54*line+37)<1.35||abs(y+.54*line+42)<1.35)return p(brass,2+3*l);
+    }
+    if(a<5&&y>55&&y<64&&abs(y-62)<(5-a)*.85&&y<=62)return p(steel,k-2);
+  }
+  return p(bone,k);
+}
+function socket(x,y,r){
+  const ang=atan2(y,x), tooth=abs(repeat(ang,18));
+  if(r>48)return ink;
+  if(r>44)return tooth<.06?ink:steel[3];
+  if(r>40)return ink;
+  if(r>36)return tooth<.16?brass[4]:steel[2];
+  if(r>32)return steel[1];
+  return tooth<.36?steel[3]:ink;
+}
+function flange(x,y,r,z){
+  const a=atan2(y,x),spec=cos(a+2.1), s=abs(repeat(a+.26,8));
+  if(z<54)return z===52?ink:p(steel,2+spec);
+  if(r>48.4)return steel[0];
+  if(r>46.9)return p(steel,5+2.7*spec);
+  if(s<.025)return ink;
+  if(r>42.8)return s>.42&&abs(r-45)<1.1?brass[4]:p(steel,2.3+spec);
+  return r<42?ink:steel[5];
+}
+function conduit(x,y,r,z){
+  const a=atan2(y,x),s=abs(repeat(a,16));
+  if(r>34)return s<.25?steel[1]:p(brass,1.5+2*cos(a+2.3));
+  if(r>31)return steel[1];
+  if(r>29)return s>.07?blue[6]:steel[2];
+  if(r>25)return p(steel,3+1.5*cos(a+.85));
+  if(r>23)return ink;
+  if(r>15)return p(steel,2+repeat(a+.1*r,9)*2);
+  if(r>13)return brass[3];
+  if(r>10)return steel[0];
+  return p(blue,10-r*.75);
+}
+function drum(x,y,r,z){
+  const a=atan2(y,x),s=abs(repeat(a,24));
+  if(r<39.3)return steel[0];
+  if(z===58)return s<.4?blue[5]:ink;
+  if(z%2)return ink;
+  return p(steel,3+cos(a+2.1)*2+(s<.17?-2:0));
+}
+function knurl(x,y,r,z){
+  const a=atan2(y,x),s=repeat(a,54), b=cos(a+2.1);
+  if(r<37)return z%3===0?steel[4]:steel[1];
+  if(z===60)return p(brass,3+2*b);
+  if(z%3===0)return ink;
+  return p(steel,2.1+1.6*b+(s>.22?2:s<-.25?-2:0));
+}
+function bezel(x,y,r,z){
+  if(r<35||z<65)return ink;
+  const a=atan2(y,x),l=cos(a+2.3),shine=cos(4*a-1.0);
+  if(z===65)return p(steel,3+l);
+  if(z===66)return steel[1];
+  if(z===67)return p(steel,3+2*l);
+  if(r>45.6)return p(steel,5.4+2*l+shine);
+  return ink;
+}
+function face(x,y,r){
+  const a=atan2(y,x),l=cos(a+2.3),metal=cos(4*a-1.0);
+  const boltPos=repeat(a,6), mark=abs(repeat(a-rotor,48));
+  if(r>43.05)return p(steel,4.4+2.4*l+metal*1.6);
+  if(r<37.25){
+    if(r>36&&mark<.112)return abs(repeat(a-rotor,12))<.06?brass[5]:steel[6];
+    return steel[1];
+  }
+  if(r<38.45)return ink;
+  if(abs(boltPos)<.095){
+    const v=bolt(boltPos*42,r-40.8,1.68);
+    return v||ink;
+  }
+  if(abs(boltPos)<.124)return steel[5];
+  if(abs(boltPos)>.192&&abs(r-40.6)<1.75){
+    if(abs(boltPos)>.22&&abs(r-40.6)<.97)return p(blue,7.3+light+cos(boltPos*TAU));
+    return blue[2];
+  }
+  return p(steel,3+l+metal*.58);
+}
+function lip(x,y,r){
+  const a=atan2(y,x),s=cos(a+2.1);
+  if(r>35.05)return p(brass,3.1+s*2+cos(4*a-.8));
+  return steel[0];
+}
+// 虹膜由固定的径向像素束与两圈活动的光圈叶片组成，不使用帧间随机噪声。
+function diaphragm(x,y,r,z,i,j){
+  const a=atan2(y,x),u=a+.24*rotor;
+  let c;
+  if(r>38)return r>39.5?ink:p(steel,4+cos(a+2.1)*2);
+  if(r>34.5)return steel[1];
+  const blade=repeat(a+r*.022-lid*1.12+.13*focus,10);
+  const hole=(1-lid)*(30.3+3.7*blade*blade)-.36;
+  const pupil=13.4-focus*4.35+1.65*abs(repeat(a+rotor,11));
+  if(r>hole){
+    const l=2.3+2.25*blade+.92*sin(a*2+.3);
+    c=blade<-.38?steel[0]:blade>.425?steel[5]:p(steel,l);
+    if(r>33)c=steel[0];else if(r-hole<1.0)c=blue[5];
+  }else if(r<pupil){
+    c=ink;
+    if(r>pupil-2.2)c=y<0?blue[1]:blue[2];
+    if(r>pupil-1.06)c=y<0?blue[3]:blue[5];
+  }else{
+    const t=(r-pupil)/(30.5-pupil);
+    const fibre=floor((u+.034*sin(13*u)+.06*t)*144/TAU);
+    const streak=hash(fibre+17),long=hash(floor(u*64/TAU)+268);
+    let k=7.1-4.4*t+1.35*y/30+light+.54*sin(7*u+2*t)+.46*stipple(i,j-bob);
+    if(t<.26+.27*long)k+=1.1;
+    if(t>.54+.13*long)k-=.63;
+    if(streak<.26&&t<.24+1.0*streak)k+=1.9;
+    else if(streak>.73&&t>.91-streak*.81)k-=1.73;
+    if(abs(repeat(u+.11*t,24))<.043&&t>.47)k-=1.74;
+    if(t>.80&&t<.9&&abs(repeat(u,20))>.085)k+=1.4;
+    if(r-pupil<1.24)k=9.5+sin(5*a);
+    if(r>hole-1.4)k-=1.9;
+    c=p(blue,k);
+  }
+  // 玻璃上的方窗高光。玻璃留在透镜上，不随光圈闭合而消失。
+  if(r<32){
+    const U=x+turnX*5,V=y+turnY*5, hx=U+10,hy=V+12;
+    const b=abs(hx-.5*hy),v=abs(hy+.5*hx);
+    if(b<5.8&&v<3.15&&b+v<7.6)c=blue[10];
+    else if(b<7.1&&v<4.1&&b+v<9)c=blue[8];
+    if(abs(U+18.5)<1.6&&abs(V+8)<1.7)c=blue[10];
+    if(abs(U-7)<1.45&&abs(V-9)<1.5)c=blue[9];
+    if(r>26&&r<28&&a>.5&&a<1.31)c=blue[7];
+    if(r>24&&r<26&&a>.57&&a<.89)c=blue[9];
+  }
+  return c;
+}
+// 玻璃边沿的青色反光只落在镜圈与金属叶片上，保留纯黑的瞳孔和像素边界。
+function bounce(c,r){
+  if(r<24||r>45)return c;
+  const v=round(clamp(1-abs(r-32)/13)*(1-lid)*(.78+.35*light)*5);
+  if(blue===red)return (0xff000000|min(255,(c&255)+v*7)|(c&0xffff00))>>>0;
+  return (0xff000000 | (c&255) | min(255,((c>>>8)&255)+v*5)<<8 | min(255,((c>>>16)&255)+v*6)<<16)>>>0;
+}
+// 在显示像素上复现原 PNG 的 2×2 周期。黑格固定在视口上，透明处不着色。
+let output, screenPixels, factor;
+const mobileGrid=matchMedia("(any-pointer:coarse),(max-width:760px)");
+const opacity=mobileGrid.matches ? .46 : .38, pairs=new Map(), dark=new Uint32Array(W), bright=new Uint32Array(W);
+function pair(c){
+  let value=pairs.get(c);
+  if(value)return value;
+  const r=c&255,g=(c>>>8)&255,b=(c>>>16)&255, peak=max(r,g,b);
+  const y=.2126*r+.7152*g+.0722*b;
+  // 中间色以棋盘两格的均值为基准。越接近白点，越少遮挡，避免高光削平。
+  const contrast=opacity*(1-.79*ease((peak-192)/63));
+  const gain=1/(1-contrast*.5), sat=1+.055*ease((peak-45)/120);
+  const channel=(v,s)=>clamp(round((y+(v-y)*sat)*gain*s),0,255);
+  const tone=s=>(0xff000000|channel(r,s)|channel(g,s)<<8|channel(b,s)<<16)>>>0;
+  value=[tone(1-contrast),tone(1)];pairs.set(c,value);return value;
+}
+function display(){
+  if(!ctx||!output)return;
+  const {width:w,height:h}=output;
+  screenPixels.fill(0);
+  const x0=max(0,ceil(w/2-X*factor-.5)),x1=min(w,ceil(w/2+X*factor-.5));
+  const y0=max(0,ceil(h/2-Y*factor-.5)),y1=min(h,ceil(h/2+Y*factor-.5));
+  let previous=-1,firstRow=-1;
+  for(let row=y0;row<y1;row++){
+    const j=clamp(floor((row+.5-h/2)/factor+Y),0,H-1);
+    if(j!==previous){
+      previous=j;firstRow=row;
+      for(let i=0;i<W;i++){
+        const c=pixels[j*W+i];
+        if(!c||small){dark[i]=bright[i]=c;continue}
+        const v=pair(c);dark[i]=v[0];bright[i]=v[1];
+      }
+    }
+    const off=row*w;
+    if(row-firstRow>=2){screenPixels.copyWithin(off,off-2*w,off-w);continue}
+    const phase=row&1;
+    for(let k=x0;k<x1;k++){
+      const col=floor((k+.5-w/2)/factor+X);
+      screenPixels[off+k]=((k+phase)&1?bright:dark)[col];
+    }
+  }
+  ctx.putImageData(output,0,0);
+}
+// 与眼球一致：每个眼球直径 150 格。先投影再取整，所有细线、星点都用整数像素。
+const panel=unit.querySelector('.instruments'), pen=panel.getContext('2d');
+const plate=pen?.createImageData(panel.width,panel.height);
+const dots=plate&&new Uint32Array(plate.data.buffer);
+let lagX=0,lagY=0;
+function moveInstruments(dt,t){
+  if(small||!pen)return;
+  const hold=quiet.matches, breath=hold?0:sin(t*.64), opening=hold?0:slide;
+  const x=hold?0:turnX*(1-slide),y=hold?0:turnY*(1-slide);
+  const response=hold?1:1-Math.exp(-5*dt);
+  lagX+=(x-lagX)*response;lagY+=(y-lagY)*response;
+  const alert=unit.classList.contains('alert');
+  const lamp=alert?0xe57579ff:0xe5dce983,glint=alert?0x9a5262ff:0x9ac9dc7e;
+  const far=0x19b6c4d2,track=0x389ebbc8,arc=0x5bc6d4d6,tick=0x81b9ccdc;
+  const w=panel.width,h=panel.height;
+  dots.fill(0);
+  function dot(i,j,color){
+    if(i>=0&&i<w&&j>=0&&j<h)dots[j*w+i]=color;
+  }
+  function line(a,b,color){
+    const dx=b[0]-a[0],dy=b[1]-a[1],steps=max(abs(dx),abs(dy),1);
+    for(let i=0;i<=steps;i++)dot(a[0]+round(dx*i/steps),a[1]+round(dy*i/steps),color);
+  }
+  function star([i,j],n,color){
+    for(let k=-n;k<=n;k++){dot(i+k,j,color);dot(i,j+k,color)}
+    if(n>2)for(const u of [-1,1])for(const v of [-1,1])dot(i+u,j+v,color);
+  }
+  function plane(dx,dy,angle,scale=1){
+    const a=angle*PI/180,c=cos(a)*scale,s=sin(a)*scale;
+    const ox=w/2+round(dx),oy=h/2+round(dy);
+    return (u,v)=>[ox+round(u*c-v*s),oy+round(u*s+v*c)];
+  }
+  function curve(point,steps,color){
+    let prev=point(0);
+    for(let k=1;k<=steps;k++){const p=point(k/steps);line(prev,p,color);prev=p}
+  }
+  const back=plane(-17*lagX,-12*lagY-2*breath,-4*lagX-7*opening,1-.055*opening);
+  const orbit=plane(-8*lagX,-7*lagY-breath,-12+1.45*breath-5*lagY+8*opening,1+.06*opening);
+  const dial=plane(3*x,3*y+breath,4*x-1.2*breath,1+.21*opening);
+  const near=plane(15*x,12*y+2*breath,2.3*breath+4*y-6*opening,1+.13*opening);
+  // 远处用稀疏断点而非高斯模糊，保持阶梯边缘。
+  curve(k=>back(176*cos(k*TAU),51*sin(k*TAU)+26*cos(k*TAU)),150,far);
+  for(const side of [-1,1]){
+    curve(k=>back(side*(57+167*k),side*(-71+82*k*k)),50,far);
+    for(let i=0;i<40;i++)dot(...back(side*(67+4*i),side*(-66+round(i*i*.051))),far);
+  }
+  for(let i=0;i<62;i++){
+    const p=back((i%2?1:-1)*(87+hash(i+342)*139),hash(i+789)*134-67);
+    star(p,i%9===0?1:0,i%4===0?tick:track);
+  }
+  curve(k=>orbit(196*cos(k*TAU),39*sin(k*TAU)),166,track);
+  for(let i=0;i<200;i++)dot(...orbit(200*cos(i*TAU/200),42*sin(i*TAU/200)),track);
+  for(const side of [-1,1]){
+    const [cx,cy]=orbit(151*side,-25*side);
+    curve(k=>[cx+round(6*cos(k*TAU)),cy+round(6*sin(k*TAU))],32,arc);
+    for(let k=0;k<16;k++)dot(cx+round(9*cos(k*TAU/16)),cy+round(9*sin(k*TAU/16)),tick);
+    star([cx,cy],2,glint);
+    curve(k=>near(side*(85+135*k),side*(-54+31*k+59*k*k)),50,track);
+    star(near(108*side,-47*side),3,glint);
+    star(near(173*side,-9*side),1,arc);
+    const radial=(r,a)=>dial(side*r*cos(a),side*r*sin(a));
+    curve(k=>radial(82,(k-.5)*1.58),62,arc);
+    for(let j=-18;j<=18;j++){
+      const a=j*PI/84,major=j%6===0;
+      line(radial(86,a),radial(major?92:88,a),major?tick:arc);
+      if(major)dot(...radial(95,a),tick);
+    }
+    for(let i=-9;i<=9;i++)dot(...radial(101,i*.04),track);
+    const index=plane(3*x+side*18*opening,0,(34*y+3*breath)*side+14*opening);
+    line(index(side*92,0),index(side*105,0),glint);
+    for(let j=0;j<3;j++)line(index(side*(86+j),-j),index(side*(86+j),j),lamp);
+    star(index(side*108,0),1,lamp);
+  }
+  pen.putImageData(plate,0,0);
+}
+function render(){
+  blue=unit.classList.contains('alert')?red:cyan;
+  unit.style.setProperty('--x',turnX.toFixed(3));
+  unit.style.setProperty('--y',turnY.toFixed(3));
+  if(!ctx){unit.style.setProperty('--blink',lid);unit.style.setProperty('--focus',focus);return}
+  front=sqrt(1-turnX*turnX-turnY*turnY);
+  project();pixels.fill(0);
+  const k=1/(front*(1+front));
+  for(let j=1;j<H-1;j++)for(let i=1,idx=j*W+1;i<W-1;i++,idx++){
+    const id=owner[idx];
+    if(!id){
+      if(owner[idx-1]||owner[idx+1]||owner[idx-W]||owner[idx+W]||owner[idx-1-W]||owner[idx+1-W]||owner[idx-1+W]||owner[idx+1+W])pixels[idx]=ink;
+      continue;
+    }
+    const s=stack[id],dx=i+.5-s.cx,dy=j+.5-s.cy,dp=(dx*turnX+dy*turnY)*k;
+    const x=dx+dp*turnX,y=dy+dp*turnY,r=sqrt(x*x+y*y);
+    const c=s.paint(x,y,r,s.z,i,j);
+    pixels[idx]=s.group===1||s.group===2&&slide<.06?bounce(c,r):c;
+  }
+  display();
+}
+
+// 视线弹簧、快门、拆解。一次按压只选择一个动作，拖动触摸点时不会误触拆解。
+const quiet=matchMedia('(prefers-reduced-motion: reduce)');
+let base=1, scaleRatio=1;
+// 给拆开的镜组留出水平空间；不改变首页按钮和导航的点击范围。
+function size(){
+  diameter=unit.clientWidth;
+  if(!diameter||!ctx)return;
+  const ratio=small?4:mobileGrid.matches?1:min(2,devicePixelRatio||1);
+  base=diameter*ratio/150;
+  scaleRatio=min(1,innerWidth*.91/(diameter*1.84));
+  const w=2*ceil(base*(small?80:145)),h=2*ceil(base*85);
+  if(w!==canvas.width||h!==canvas.height||!output){
+    canvas.width=w;canvas.height=h;output=ctx.createImageData(w,h);
+    screenPixels=new Uint32Array(output.data.buffer);
+  }
+  canvas.style.width=w/ratio+'px';canvas.style.height=h/ratio+'px';
+  layout();render();
+}
+function layout(){factor=base*(1+(scaleRatio-1)*slide)}
+let aimX=0,aimY=0, lastInput=-10000, pressed=null, blink=-10000, blinkDue=5300;
+let vX=0,vY=0,expansion=0, lastFrame=0, timer=0;
+const now=()=>performance.now();
+function aimAt(x,y){
+  if(small||!diameter)return;
+  const box=eye.getBoundingClientRect();
+  aimX=.59*Math.tanh((x-box.left-box.width/2)*1.85/diameter);
+  aimY=.47*Math.tanh((y-box.top-box.height/2)*1.85/diameter);
+  lastInput=now();wake();
+}
+// 机械触感：只在手动动作中发声。短促的摩擦噪声与阻尼振动，不循环。
+let audio, latch=false, lastTick=-Infinity;
+const sounds=new Map();
+function unlock(){
+  try{
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!Audio)return;
+    if(!audio)audio=new Audio({latencyHint:'interactive'});
+    if(audio.state!=='running')audio.resume().catch(()=>{});
+  }catch{} // 无音频支持时保持画面可用
+}
+// 每个齿有两次接触：簧片擦过齿尖，再跌入齿槽。短小的非整倍频共振模拟金属。
+function sound(kind,index=0){
+  if(!audio||audio.state!=='running'||document.hidden)return;
+  if(kind==='iris'&&now()-lastTick<210)return;
+  if(kind==='iris')lastTick=now();
+  const key=kind+index;
+  let buf=sounds.get(key);
+  if(!buf){
+    const rate=audio.sampleRate, tooth=kind==='out'||kind==='in', reverse=kind==='in';
+    const seed=17*index+(reverse?64:23), jitter=hash(seed), pitch=(reverse ? .90:1)*(.96+.08*jitter);
+    const peak=tooth?(reverse ? .063:.079)*(.83+.17*hash(seed+3)):kind==='lock' ? .108:.097;
+    const duration=tooth ? .049:kind==='iris' ? .246:.162;
+    buf=audio.createBuffer(1,ceil(rate*duration),rate);
+    const wave=buf.getChannelData(0);
+    function tick(start,level,tuning){
+      let prev=0;
+      for(let n=ceil(start*rate);n<wave.length;n++){
+        const t=n/rate-start;if(t>.038)break;
+        const a=TAU*t*tuning, white=hash(n+seed)*2-1;
+        const strike=(white-prev)*.28*Math.exp(-t/.00089);prev=white;
+        const body=(.29*sin(1220*a)+.42*sin(2465*a+.3))*Math.exp(-t/.00325);
+        const spring=.20*sin(3712*a)*Math.exp(-t/.0051)+.11*sin(5787*a)*Math.exp(-t/.00195);
+        wave[n]+=level*min(1,t/.00013)*(strike+body+spring);
+      }
+    }
+    function toothPair(at,level,tune){
+      tick(at,level*.46,tune*1.19);tick(at+.005+.003*jitter,level,tune);
+    }
+    if(tooth)toothPair(0,1,pitch);
+    else{
+      const iris=kind==='iris',lock=kind==='lock';
+      if(iris){toothPair(.006,.57,1.12);toothPair(.041,.91,1.02);toothPair(.116,.65,.94)}
+      else if(lock){tick(0,.49,1.04);toothPair(.013,1,.73)}
+      else toothPair(0,.83,1.03);
+      // 只在动作端点给一点短促的电子滑音，不给每个齿加提示音。
+      const start=iris ? .119:.012, f=lock?1640:1340, sweep=lock?-370:410;
+      for(let n=ceil(start*rate);n<wave.length;n++){
+        const t=n/rate-start,env=(1-Math.exp(-t/.003))*Math.exp(-t/.022);
+        wave[n]+=.052*env*sin(TAU*((f+sweep)*t-sweep*.021*(1-Math.exp(-t/.021))));
+      }
+    }
+    let top=0;for(const v of wave)top=max(top,abs(v));
+    for(let n=0;n<wave.length;n++)wave[n]*=peak/top*min(1,(wave.length-n)/(.003*rate));
+    sounds.set(key,buf);
+  }
+  const src=audio.createBufferSource();src.buffer=buf;src.connect(audio.destination);
+  src.onended=()=>src.disconnect();src.start();
+}
+// 按实际位移过齿，不排队播放整段音频；松手即反向，停住则无声。
+const detents=[.055,.156,.263,.378,.49,.608,.723,.834,.943];
+function ratchet(from,to){
+  if(from===0&&to>0){latch=true;sound('open')}
+  if(!latch)return;
+  if(to===0){latch=false;sound('lock');return}
+  if(from===0||from===to)return;
+  const outward=to>from;
+  for(let i=0;i<detents.length;i++){
+    const d=detents[i];
+    if(outward?from<d&&to>=d:from>d&&to<=d){sound(outward?'out':'in',i);break}
+  }
+}
+function wake(){if(!raf)raf=requestAnimationFrame(loop)}
+function blinkEye(){blink=now();blinkDue=blink+5700;wake()}
   const taps = [];
   const windowMs = 30000;
   let restore;
   function tap() {
-    blink();
+    if(small||!eye.closest('#view-home.active'))return;
+    blinkEye();
+    unlock();
+    if(audio?.state==='running')sound('iris');
+    else if(audio)audio.resume().then(()=>{if(performance.now()-blink<140)sound('iris')}).catch(()=>{});
     const now = performance.now();
     while (taps.length && now - taps[0] > windowMs) taps.shift();
     taps.push(now);
@@ -382,72 +552,82 @@ function createOptic(unit) {
       }, windowMs);
     }
   }
-  function dock(target, animate, from) {
-    flight?.cancel();
-    target.prepend(unit);
-    small = target.id === 'brandIcon';
-    const to = unit.getBoundingClientRect();
-    tx = small ? 0 : -.28;
-    ty = .055;
-    near = .21;
-    if (small && !animate) eye.x = 0;
-    if (animate && !reduced.matches && from.width && to.width) {
-      blink();
-      const transform = `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${from.width / to.width})`;
-      flight = unit.animate([{ transform }, { transform: 'none' }], { duration: 430, easing: 'cubic-bezier(.23,.73,.23,1)' });
-      flight.onfinish = resize;
-      if (!small) resize();
-    } else resize();
-    wake();
+
+function reset(){pressed=null;latch=false;lastInput=-10000}
+function dock(target,animate,from){
+  flight?.cancel();reset();
+  target.prepend(unit);small=target.id==='brandIcon';
+  slide=expansion=turnX=turnY=vX=vY=bob=lid=0;
+  lagX=lagY=0;moveInstruments(0,0);
+  blink=-10000;blinkDue=now()+5300;
+  const to=unit.getBoundingClientRect();
+  if(animate&&!quiet.matches&&from.width&&to.width){
+    blinkEye();
+    const transform='translate('+(from.left-to.left)+'px,'+(from.top-to.top)+'px) scale('+(from.width/to.width)+')';
+    flight=unit.animate([{transform},{transform:'none'}],{duration:430,easing:'cubic-bezier(.23,.73,.23,1)'});
   }
-  const scans = [[-.28,.055],[.23,-.30],[.56,-.20],[.03,.03],[-.36,.18],[-.04,.02]];
-  function tick(now) {
-    const t = now / 1000, dt = Math.min(.065, Math.max(.001, t - last));
-    last = t;
-    const idle = t - active, quiet = reduced.matches, elapsed = t - blinkAt;
-    inkFrame = small || quiet ? 0 : Math.floor(now / 200) % inkSteps.length;
-    let x = tx, y = ty, focus = near;
-    if (small && idle > 1.2) {
-      x = y = 0;
-      focus = .18;
-    } else if (!small && idle > 3.4 && !quiet) {
-      const i = idle > 11.8 ? 5 : idle > 9.7 ? 4 : idle > 8.3 ? 3 : idle > 6.28 ? 2 : idle > 5.55 ? 1 : 0;
-      [x, y] = scans[i];
-      x += .017 * Math.sin(2.4 * t);
-      y += .012 * Math.cos(3.7 * t);
-      focus = .19 + .085 * Math.sin(t * 2.2);
-    }
-    const closing = ease(elapsed / .134) * (1 - ease((elapsed - .173) / .285));
-    const rest = small || quiet ? 0 : ease((idle - 15) / 1.24);
-    const pulse = small || quiet ? 0 : ease((idle - 8.1) / .09) * (1 - ease((idle - 8.2) / .18));
-    const shutter = Math.max(closing, .105 * rest, pulse);
-    const heat = Math.exp(-Math.max(0, elapsed - .33) * 6) * ease((elapsed - .2) / .19);
-    for (let k = 0; k < 6; k++) {
-      const h = dt / 6, w = idle > 3.4 ? 13 : 21;
-      eye.vx += h * ((x - eye.x) * w * w - 1.66 * w * eye.vx);
-      eye.vy += h * ((y - eye.y) * w * w - 1.66 * w * eye.vy);
-      eye.x += h * eye.vx;
-      eye.y += h * eye.vy;
-    }
-    eye.focus += (focus - eye.focus) * (1 - Math.exp(-dt * 11));
-    eye.blink = Math.max(shutter, eye.blink - dt * 4.35);
-    const facing = 1 - ease(Math.hypot(eye.x, eye.y) / .44);
-    const target = small ? 0 : facing * (1 - rest);
-    eye.glow += (target - eye.glow) * (1 - Math.exp(-dt * (target > eye.glow ? 9 : 18)));
-    const glow = eye.glow * (1 - eye.blink);
-    const lit = (1.22 + .31 * glow) * (1 - .7 * eye.blink) * (1 - .28 * rest) * (.98 + .02 * Math.sin(t * 3.1));
-    const values = [eye.x, eye.y, eye.focus, eye.blink];
-    ['--x', '--y', '--focus', '--blink'].forEach((name, i) => unit.style.setProperty(name, values[i].toFixed(5)));
-    if (draw && size) draw(...values, lit, heat, size, unit.classList.contains('alert') ? 1 : 0, glow);
-    else unit.style.setProperty('--glow', glow.toFixed(4));
-    frame = rest === 1 || (small && idle > 2) || (quiet && idle > 1) ? 0 : requestAnimationFrame(tick);
-    if (!frame && !small && !quiet && draw) {
-      inkTimer = setTimeout(() => { frame = requestAnimationFrame(tick); }, 200 - now % 200);
-    }
+  size();wake();
+}
+function track(e){if(e.isPrimary&&!quiet.matches)aimAt(e.clientX,e.clientY)}
+window.addEventListener('pointermove',track,{passive:true});
+window.addEventListener('pointerdown',track,{passive:true});
+window.addEventListener('resize',size);
+window.addEventListener('blur',reset);
+quiet.addEventListener('change',wake);
+eye.addEventListener('contextmenu',e=>e.preventDefault());
+eye.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0||pressed)return;
+  unlock();pressed={id:e.pointerId,time:now(),x:e.clientX,y:e.clientY,drag:false};
+  eye.setPointerCapture(e.pointerId);wake();
+});
+function moved(e){return Math.hypot(e.clientX-pressed.x,e.clientY-pressed.y)>8}
+eye.addEventListener('pointermove',e=>{
+  if(pressed?.id===e.pointerId&&now()-pressed.time<330&&moved(e))pressed.drag=true;
+});
+eye.addEventListener('pointerup',e=>{
+  if(pressed?.id!==e.pointerId)return;
+  const quick=!pressed.drag&&!moved(e)&&now()-pressed.time<330;
+  pressed=null;
+  if(quick)tap();
+  if(e.pointerType!=='mouse')lastInput=-10000;
+});
+for(const name of ['pointercancel','lostpointercapture'])eye.addEventListener(name,e=>{
+  if(pressed?.id===e.pointerId)reset();
+});
+eye.addEventListener('click',e=>{if(e.detail===0)tap()});
+function loop(ms){
+  raf=0;
+  if(small||quiet.matches){
+    if(!pressed&&!slide&&ms-blink>440){lid=0;moveInstruments(0,0);render();return}
   }
-  reduced.addEventListener('change', wake);
-  window.addEventListener('resize', resize);
-  window.addEventListener('pointermove', e => { if (e.isPrimary && !reduced.matches) aimAt(e.clientX, e.clientY); }, { passive: true });
-  window.addEventListener('pointerdown', e => { if (e.isPrimary && !reduced.matches) aimAt(e.clientX, e.clientY); }, { passive: true });
-  return { dock, aimAt, tap };
+  wake();
+  if(document.hidden||ms-lastFrame<(pressed||slide||ms-blink<420||ms-lastInput<500?31:46))return;
+  const dt=min(.06,(ms-lastFrame)*.001);lastFrame=ms;timer+=dt;
+  const still=quiet.matches,t=still?0:timer;
+  const split=pressed&&!pressed.drag&&ms-pressed.time>=330;
+  const before=slide;
+  expansion=still?+!!split:clamp(expansion+dt*(split?1.46:-1.92));
+  slide=ease(expansion);
+  if(before!==slide)ratchet(before,slide);
+  if(slide!==before)layout();
+  const idle=ms-lastInput>4800&&!pressed;
+  const glance=t<2.5?0:sin(t*.78)>.72 ? .145 : sin(t*.78)<-.77 ? -.15 : 0;
+  const gx=idle?glance+.019*sin(t*1.3):aimX,gy=idle&&!still?-.02*cos(t*.81)+glance*.43:idle?0:aimY;
+  const tx=gx*(1-slide)+.845*slide,ty=gy*(1-slide)-.265*slide;
+  const smooth=1-Math.exp(-dt*16);
+  vX+=(tx-vX)*smooth;vY+=(ty-vY)*smooth;
+  turnX=still?tx:turnX+(vX-turnX)*smooth;turnY=still?ty:turnY+(vY-turnY)*smooth;
+  if(!still&&ms>blinkDue&&!pressed&&!slide){blink=ms;blinkDue=ms+5900+2200*hash(floor(ms))}
+  const time=ms-blink;
+  lid=time>=0&&time<320?(time<120?ease(time/120):1-ease((time-135)/185)):0;
+  const targetFocus=idle ? .11+.09*sin(1.26*t) : clamp(.79-Math.hypot(gx,gy)*1.8);
+  focus+=(targetFocus-focus)*(1-Math.exp(-dt*6));
+  rotor=focus*.34+sin(t*.66)*.075+slide*.5;
+  light=.46+sin(1.65*t)*.23+focus*.68;
+  bob=round(sin(t*1.65)*1.65);
+  if(small)bob=0;
+  moveInstruments(dt,t);
+  render();
+}
+return {dock,aimAt,tap};
 }
