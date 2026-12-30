@@ -329,12 +329,50 @@ function display(){
   ctx.putImageData(output,0,0);
 }
 // 与眼球一致：每个眼球直径 150 格。先投影再取整，所有细线、星点都用整数像素。
-const panel=unit.querySelector('.instruments'), pen=panel.getContext('2d');
-const plate=pen?.createImageData(panel.width,panel.height);
-const dots=plate&&new Uint32Array(plate.data.buffer);
-let lagX=0,lagY=0;
+const home=document.getElementById('view-home');
+const panel=home.querySelector('.instruments'),pen=panel.getContext('2d');
+let plate,dots,centerX,centerY,titleFade,lagX=0,lagY=0,skyTime=0;
+const sky=[
+  {speed:2.5,delay:1.2,density:760,ink:0x259faeae},
+  {speed:6,delay:2.2,density:1370,ink:0x3da2b4c7},
+  {speed:12,delay:3.4,density:2080,ink:0x54bdcbbc}
+].map(layer=>({...layer,x:0,y:0,stars:[]}));
+function sizeSky(){
+  if(small||!pen||!diameter)return;
+  const box=home.getBoundingClientRect(),anchor=eye.getBoundingClientRect();
+  if(!box.width||!box.height)return;
+  // Match the eye's pixel pitch but cover the whole page, including scrollable short screens.
+  const pitch=max(diameter/150,box.width/1920,box.height/1240);
+  const w=ceil(box.width/pitch),h=ceil(box.height/pitch);
+  centerX=round((anchor.left+anchor.width/2-box.left)*w/box.width);
+  centerY=round((anchor.top+anchor.height/2-box.top)*h/box.height);
+  if(!plate||w!==panel.width||h!==panel.height){
+    panel.width=w;panel.height=h;plate=pen.createImageData(w,h);dots=new Uint32Array(plate.data.buffer);
+    sky.forEach((layer,l)=>{
+      const count=ceil((w+40)*(h+40)/layer.density);
+      layer.stars=Array.from({length:count},(_,i)=>{
+        const seed=7919*l+7*i+368;
+        return [hash(seed)*(w+40)-20,hash(seed+1)*(h+40)-20,hash(seed+2)*TAU,hash(seed+3)];
+      });
+    });
+  }
+  // Keep the wordmark clear without cutting a rectangular hole in the sky.
+  const label=document.getElementById('bookName').getBoundingClientRect();
+  const lx=(label.left+label.width/2-box.left)*w/box.width;
+  const ly=(label.top+label.height/2-box.top)*h/box.height;
+  const rx=label.width*w/box.width*.78,ry=label.height*h/box.height*.9;
+  titleFade=[];
+  if(rx&&ry)for(let j=max(0,floor(ly-ry));j<min(h,ly+ry);j++){
+    for(let i=max(0,floor(lx-rx));i<min(w,lx+rx);i++){
+      const f=clamp((Math.hypot((i-lx)/rx,(j-ly)/ry)-.56)*2.28);
+      if(f<1)titleFade.push([j*w+i,.14+.86*f*f*(3-2*f)]);
+    }
+  }
+  moveInstruments(0,skyTime);
+}
 function moveInstruments(dt,t){
-  if(small||!pen)return;
+  if(small||!plate)return;
+  skyTime=t;
   const hold=quiet.matches, breath=hold?0:sin(t*.64), opening=hold?0:slide;
   const x=hold?0:turnX*(1-slide),y=hold?0:turnY*(1-slide);
   const response=hold?1:1-Math.exp(-5*dt);
@@ -357,7 +395,7 @@ function moveInstruments(dt,t){
   }
   function plane(dx,dy,angle,scale=1){
     const a=angle*PI/180,c=cos(a)*scale,s=sin(a)*scale;
-    const ox=w/2+round(dx),oy=h/2+round(dy);
+    const ox=centerX+round(dx),oy=centerY+round(dy);
     return (u,v)=>[ox+round(u*c-v*s),oy+round(u*s+v*c)];
   }
   function curve(point,steps,color){
@@ -368,15 +406,46 @@ function moveInstruments(dt,t){
   const orbit=plane(-8*lagX,-7*lagY-breath,-12+1.45*breath-5*lagY+8*opening,1+.06*opening);
   const dial=plane(3*x,3*y+breath,4*x-1.2*breath,1+.21*opening);
   const near=plane(15*x,12*y+2*breath,2.3*breath+4*y-6*opening,1+.13*opening);
-  // 远处用稀疏断点而非高斯模糊，保持阶梯边缘。
+  // The sky moves independently from the reticle. No rectangular particle cutoff.
+  const span=max(w,h),radius=Math.hypot(w,h),seconds=hold?0:t;
+  sky.forEach((layer,l)=>{
+    const gain=hold?1:1-Math.exp(-dt*layer.delay);
+    layer.x+=(-x*layer.speed-layer.x)*gain;
+    layer.y+=(-y*layer.speed-layer.y)*gain;
+    const u=layer.x,v=layer.y;
+    for(const [i,j,phase,weight] of layer.stars){
+      const drift=seconds*(.12+.047*l)+phase;
+      const px=round(i+u+(1+l)*cos(drift)),py=round(j+v+(2+l)*sin(drift*.93));
+      const color=weight>.95&&l===2?0x73a0c8db:layer.ink;
+      star([px,py],l>0&&weight>.925?1:0,color);
+    }
+    // Each long arc passes through the viewport rather than ending with the eye's orbit.
+    const hand=l===1?-1:1;
+    const path=plane(u,v,hand*((l===0?29:l===1?17:9)+.38*sin(seconds*.27+l)));
+    const bend=[.49,.31,.19][l];
+    const sep=[.49,.35,.24][l]*min(w,h)+[.34,.23,.08][l]*max(0,h-w);
+    const tint=[0x109badba,0x169eb5cc,0x1bacb9ca][l];
+    for(const side of [-1,1]){
+      const point=(a,margin=0)=>path(a*span,side*(sep+margin-span*bend*a*a));
+      const steps=ceil(radius/3);
+      curve(k=>point((k-.5)*2*radius/span),steps,tint);
+      for(let j=-ceil(radius/8);j<radius/8;j++){
+        if(l===0||l===2&&j%3===0)dot(...point(j*8/span,4),tint);
+      }
+      const phase=(l===0 ? .19 : l===1 ? .39 : .33)*side;
+      const [a,b]=point(phase);
+      star([a,b],l===1?2:1,l===1?0x77a5c1e0:0x51c5d0ba);
+      if(l===1){
+        for(let j=0;j<12;j++)dot(a+round(6*cos(j*TAU/12)),b+round(6*sin(j*TAU/12)),track);
+      }
+    }
+  });
   curve(k=>back(176*cos(k*TAU),51*sin(k*TAU)+26*cos(k*TAU)),150,far);
+  // Continue the original armatures out of frame, starting behind the shell.
   for(const side of [-1,1]){
-    curve(k=>back(side*(57+167*k),side*(-71+82*k*k)),50,far);
-    for(let i=0;i<40;i++)dot(...back(side*(67+4*i),side*(-66+round(i*i*.051))),far);
-  }
-  for(let i=0;i<62;i++){
-    const p=back((i%2?1:-1)*(87+hash(i+342)*139),hash(i+789)*134-67);
-    star(p,i%9===0?1:0,i%4===0?tick:track);
+    const reach=sqrt((radius+110)/82);
+    curve(k=>back(side*(57+167*k*reach),side*(-71+82*k*k*reach*reach)),ceil(60*reach),far);
+    for(let i=0;i<42*reach;i++)dot(...back(side*(67+4*i),side*(-66+round(i*i*.051))),far);
   }
   curve(k=>orbit(196*cos(k*TAU),39*sin(k*TAU)),166,track);
   for(let i=0;i<200;i++)dot(...orbit(200*cos(i*TAU/200),42*sin(i*TAU/200)),track);
@@ -385,7 +454,9 @@ function moveInstruments(dt,t){
     curve(k=>[cx+round(6*cos(k*TAU)),cy+round(6*sin(k*TAU))],32,arc);
     for(let k=0;k<16;k++)dot(cx+round(9*cos(k*TAU/16)),cy+round(9*sin(k*TAU/16)),tick);
     star([cx,cy],2,glint);
-    curve(k=>near(side*(85+135*k),side*(-54+31*k+59*k*k)),50,track);
+    const arm=a=>near(side*(85+135*a),side*(-54+31*a+59*a*a));
+    const extent=sqrt((radius+80)/59);
+    curve(k=>arm(k*extent),ceil(65*extent),track);
     star(near(108*side,-47*side),3,glint);
     star(near(173*side,-9*side),1,arc);
     const radial=(r,a)=>dial(side*r*cos(a),side*r*sin(a));
@@ -400,6 +471,10 @@ function moveInstruments(dt,t){
     line(index(side*92,0),index(side*105,0),glint);
     for(let j=0;j<3;j++)line(index(side*(86+j),-j),index(side*(86+j),j),lamp);
     star(index(side*108,0),1,lamp);
+  }
+  for(const [pos,fade] of titleFade){
+    const color=dots[pos];
+    if(color)dots[pos]=(color&0xffffff)|(round((color>>>24)*fade)<<24);
   }
   pen.putImageData(plate,0,0);
 }
@@ -431,6 +506,7 @@ let base=1, scaleRatio=1;
 // 给拆开的镜组留出水平空间；不改变首页按钮和导航的点击范围。
 function size(){
   diameter=unit.clientWidth;
+  sizeSky();
   if(!diameter||!ctx)return;
   const ratio=small?4:mobileGrid.matches?1:min(2,devicePixelRatio||1);
   base=diameter*ratio/150;
@@ -558,7 +634,8 @@ function dock(target,animate,from){
   flight?.cancel();reset();
   target.prepend(unit);small=target.id==='brandIcon';
   slide=expansion=turnX=turnY=vX=vY=bob=lid=0;
-  lagX=lagY=0;moveInstruments(0,0);
+  lagX=lagY=0;
+  for(const layer of sky)layer.x=layer.y=0;
   blink=-10000;blinkDue=now()+5300;
   const to=unit.getBoundingClientRect();
   if(animate&&!quiet.matches&&from.width&&to.width){
@@ -572,6 +649,10 @@ function track(e){if(e.isPrimary&&!quiet.matches)aimAt(e.clientX,e.clientY)}
 window.addEventListener('pointermove',track,{passive:true});
 window.addEventListener('pointerdown',track,{passive:true});
 window.addEventListener('resize',size);
+if(window.ResizeObserver){
+  const observer=new ResizeObserver(sizeSky);
+  observer.observe(home);observer.observe(eye);observer.observe(document.getElementById('bookName'));
+}
 window.addEventListener('blur',reset);
 quiet.addEventListener('change',wake);
 eye.addEventListener('contextmenu',e=>e.preventDefault());

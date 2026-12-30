@@ -641,11 +641,10 @@ body.loading .top,body:has(#view-home.active) .top,body:not(.loading) #loading{d
 }
 #homeEye{position:relative;display:block;width:100%;height:100%;border-radius:50%;touch-action:none;-webkit-tap-highlight-color:transparent}
 #homeEye:focus-visible{outline:2px solid #bffbf1;outline-offset:5px}
-#optic canvas.instruments{
-  position:absolute;top:-10%;left:-110%;width:320%;height:120%;max-width:none;
-  z-index:-1;pointer-events:none;image-rendering:pixelated;
+#view-home > .instruments{
+  position:absolute;inset:0;width:100%;height:100%;z-index:-1;
+  pointer-events:none;image-rendering:pixelated;
 }
-#brandIcon #optic canvas.instruments{display:none}
 .portals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(92vw,calc(var(--stage)*1.102));gap:min(5vw,calc(var(--stage)*.09))}
 .portals a{
   display:grid;align-items:center;grid-template-columns:var(--item) 1fr auto;gap:clamp(12px,1.15vw,24px);
@@ -1170,3 +1169,44 @@ body:not(.is-developer) #view-home:not(:has(#homeEye #optic.alert)) #devHome{dis
 @media(max-width:470px) and (max-height:550px){
   #gachaEntry{left:6px;top:6px;padding:5px 8px}#gachaEntry span{display:none}
 }
+
+/* Public score reference. The native dialog also works above the compact detail drawer. */
+.attr-head,.attr-controls,.attr-tools{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.attr-head h3,.builder-side .attr-head h3{margin:0}.attr-head{margin-bottom:10px}.attr-tools{margin-bottom:18px;justify-content:flex-start;font-size:13px;color:var(--muted)}
+.attr-term{font:inherit;line-height:1.6;text-align:left;color:#d7e9d1;text-decoration:underline dotted #99b58f;text-underline-offset:4px;cursor:help;padding:1px 0;min-height:26px}
+.attr-term:focus-visible,.attr-term:hover{color:#fff;text-decoration-color:currentColor}.attr-head .linkbtn{min-height:32px}
+#attributeBook{padding:0;border:2px solid #0c0c0c;background:#252422;color:#fff;width:min(530px,94vw);max-height:90dvh;box-shadow:0 12px 50px #0009;margin:auto}
+#attributeBook::backdrop{background:#090807b5}#attributeBook section{padding:18px 20px;max-height:86dvh;display:flex;flex-direction:column;border-top:3px solid #85bd68}
+#attrTitle{margin:0;font-size:19px}#attrCount{font-size:13px;font-weight:400;color:#b5b1a8;margin-left:6px}#attrClose{min-width:38px;padding:0 10px}
+.attr-controls{margin:4px 0 14px}.attr-controls input{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 10px;border:2px solid #111;background:#181715;color:#fff}
+#attrList{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:8px}#attrList article{border-top:1px solid #504d47;padding:14px 0}#attrList h3{margin:0 0 5px;font-size:16px;color:#b4df92}#attrList p{margin:0;font-size:14px;color:#e3ded5;line-height:1.75}
+@media(max-width:600px){#attributeBook section{padding:14px}.attr-term{min-height:33px}.attr-tools{margin-bottom:14px}}
+
+/* The summary belongs to the board, not the scrolling organ library. */
+.player-strip{margin:16px 0 0;border-top:2px solid #151414;background:#2d2b29;box-shadow:inset 0 2px #46433e;padding:12px 14px 10px;min-width:0}
+.player-strip h3,#playerHeading{font-size:17px;color:#fff;margin:0}.player-strip small{font-size:12px;color:#c9c2b7;font-weight:400;margin-left:5px}.player-strip .attr-head{margin-bottom:6px}
+#playerOpen{padding:5px 10px;min-height:34px;font-size:13px}#playerSummary{display:grid;grid-template-columns:1.24fr 1fr 1fr;padding:5px 0}
+#playerSummary span{min-width:0;padding:0 12px;font-size:13px;line-height:1.5;color:#d0cac4;overflow-wrap:anywhere}#playerSummary span+span{border-left:1px solid #55504b}#playerSummary span:first-child{padding-left:0}
+#playerSummary strong{display:block;font-size:20px;font-weight:700;color:#f2e7d3;font-variant-numeric:tabular-nums}#playerSummary span:first-child strong{color:#ffac94}#playerNotice{margin:6px 0 0;font-size:12px;line-height:1.5}
+#playerDialog{width:min(540px,94vw);max-height:92dvh;padding:0;border:2px solid #111;background:#252422;color:#f4f1ed;box-shadow:0 12px 60px #0009;margin:auto}#playerDialog::backdrop{background:#090807b5}
+#playerDialog section{display:flex;flex-direction:column;border-top:3px solid #97c96f;max-height:88dvh;padding:14px 18px 18px}#playerDialog .attr-head{margin:0 0 8px}#playerClose{min-width:38px;padding:0 10px}#playerBody{overflow:auto;overscroll-behavior:contain;padding-right:6px}
+#playerDialog .hint{font-size:13px;line-height:1.6;margin:6px 0 12px;color:#c0bdb6}#playerDialog summary{display:flex;gap:8px;align-items:center;cursor:pointer;min-height:44px;font-weight:600;font-size:15px;list-style:none;overflow-wrap:anywhere}#playerDialog summary::-webkit-details-marker{display:none}#playerDialog summary:before{content:'▸';color:#bdafa0}#playerDialog details[open]>summary:before{content:'▾'}#playerDialog summary span{margin-right:auto}#playerDialog summary small{color:#c9c4bc;font-size:14px;font-weight:400}#playerDialog summary b{font-variant-numeric:tabular-nums;color:#b3e88d}#playerLines details:first-child summary b{color:#ffad97}
+#playerDialog details{border-top:1px solid #494541}#playerLines details>div{background:#1d1c1b;padding:10px 12px;margin-bottom:10px;line-height:1.65;font-size:14px;overflow-wrap:anywhere;color:#dfdad2}#playerLines p{margin:0}#playerLines .equation{padding-top:5px;color:#b6e696;font-variant-numeric:tabular-nums}#playerLines h3{font-size:14px;color:#d5c8b0;margin:16px 0 9px}
+#playerDialog .base-settings{margin:8px 0 12px;background:#353331;padding:0 12px}#playerDialog .base-settings[open]{padding-bottom:14px}#playerBase{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin:10px 0 16px}#playerBase label{min-width:0;display:grid;gap:4px;font-size:13px;color:#d8d4cf}#playerBase input{color:white;font:16px monospace;min-width:0;width:100%;border:1px solid #645f58;background:#1c1b1b;padding:8px}#baseError,#playerNotes p{font-size:13px;line-height:1.55;margin:8px 0;color:#ffc696}
+@media(max-width:600px){#playerDialog section{padding:12px}.player-strip{padding-inline:10px}#playerSummary span{padding:0 8px}#playerSummary strong{font-size:18px}#playerDialog summary{font-size:14px;gap:5px}#playerBody{padding-right:2px}}
+
+.base-mode{display:flex;gap:2px;padding:3px;background:#1a1918;border:1px solid #121110;margin:6px 0 10px}
+.base-mode button{flex:1;min-height:36px;font-size:14px;font-weight:600;line-height:1.4;color:#c3beb5;padding:6px}
+.base-mode button:hover{background:#393734;color:white}.base-mode button[aria-pressed=true]{background:#45453c;color:#e4f9cc;box-shadow:inset 0 -3px #93c779}
+.base-mode #editBasis{flex:0 0 54px;color:#ffdb93;border-left:1px solid #4e493f}.base-mode #editBasis[hidden],#playerDialog .base-settings[hidden]{display:none}
+#playerDialog .base-mode{flex-shrink:0;margin:2px 0 7px}#playerDialog .base-settings{margin-top:0}#playerBase .optional-note{grid-column:1/-1;color:#d0c9bb;font-size:13px;line-height:1.5;padding-top:10px;border-top:1px solid #56524f}
+#playerBase input:invalid{border-color:#efad76}.base-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}#playerDialog #baseStorage{margin:10px 0 0}#playerDialog .base-actions button{min-height:38px}
+@media(max-width:600px){.base-mode button{min-height:40px}.player-strip #baseBadge{font-size:11px}}
+
+/* The organ's trigger estimate is separate from permanent player attributes. */
+.effect-card{margin:11px 0 12px;padding:11px 12px;background:#1b1c1a;border:1px solid #565441;border-left:3px solid #cd9959;line-height:1.55;overflow-wrap:anywhere}
+.effect-head,.effect-result,.effect-card label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.effect-head strong{font-size:13px;color:#efc884}.effect-head small{font-size:12px;color:#c7bfb4;flex:none}
+.effect-result{margin-top:5px;font-size:15px;font-weight:bold;color:#f5f1e8;flex-wrap:wrap}.effect-result b{color:#b7e791;font-size:18px;font-variant-numeric:tabular-nums}
+.effect-formula{font-size:13px;color:#ddcfba;margin-top:4px;font-variant-numeric:tabular-nums}.effect-card p{font-size:13px;color:#bfbcb5;margin:5px 0 0}
+.effect-card label{font-size:13px;color:#e5ddcc;margin:5px 0}.effect-card input[type=range]{flex:1;width:0;min-width:40px;height:32px;padding:0;accent-color:#b4d992}.effect-card output{min-width:39px;text-align:right}#playerEffects h3{margin:18px 0 8px;font-size:15px;color:#ead8b5}

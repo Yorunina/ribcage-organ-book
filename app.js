@@ -82,6 +82,9 @@ async function boot() {
   indexCatalog(organs,bonds,events);
   PreviewAccess.init(load);
   Guides.init(guides);
+  Attributes.init();
+  EffectPreview.init();
+  PlayerStats.init();
   initCodex();
   initBuilder();
   initBonds();
@@ -103,6 +106,8 @@ let optic;
 const views = ['home', 'codex', 'builder', 'bonds', 'guides'];
 
 function showView(view, animate = true) {
+  if ($('#playerDialog').open) $('#playerDialog').close();
+  if ($('#attributeBook').open) $('#attributeBook').close();
   const route = view;
   if (view.startsWith('guides/')) view = 'guides';
   const current = $('.view.active');
@@ -188,7 +193,7 @@ function initShell() {
   window.matchMedia('(max-width:860px)').addEventListener('change', closeDrawers);
   initTooltip();
   document.addEventListener('keydown', (e) => {
-    if ($('#devDialog').open) return;
+    if ($('#devDialog').open || $('#attributeBook').open || $('#playerDialog').open) return;
     if (e.key === '/' && document.activeElement !== $('#q') && $('#view-codex').classList.contains('active')) {
       e.preventDefault();
       closeDrawers();
@@ -375,8 +380,7 @@ function showDetail(id) {
   });
 
   const scoreRows = o.rollKeys ? `<p class="hint">${esc(Cultured.explain(o))}</p>` : Object.entries(o.scores).map(([k, v]) => {
-    const s = state.scores[k] || {};
-    return `<div class="score-row"><span title="${esc(s.desc || '')}">${esc(s.name || k)}</span><b>${v > 0 ? '+' : ''}${v}</b></div>`;
+    return `<div class="score-row">${Attributes.term(k)}<b>${v > 0 ? '+' : ''}${v}</b></div>`;
   }).join('');
 
   const effects = Special.effects(o);
@@ -403,12 +407,14 @@ function showDetail(id) {
     </div>
     ${o.flavor.length ? `<section class="d-sec"><h4>描述</h4>${o.flavor.map((t) => `<p class="d-flavor">${colorize(t)}</p>`).join('')}</section>` : ''}
     ${effects.length ? `<section class="d-sec"><h4>特殊效果</h4>${effects.map((t) => `<p class="mc-line">${colorize(t)}</p>`).join('')}</section>` : ''}
+    <div id="codexEstimate"></div>
     ${activation ? `<section class="d-sec"><h4>槽位激活效果</h4>${activation}</section>` : ''}
     ${o.slotEffects?.length ? `<section class="d-sec"><h4>槽位效果</h4>${o.slotEffects.map((t) => `<p class="slot-fx">${esc(t)}</p>`).join('')}</section>` : ''}
     ${scoreRows ? `<section class="d-sec"><h4>基础属性</h4>${scoreRows}</section>` : ''}
     ${o.obtain ? `<section class="d-sec"><h4>获取方式</h4><p class="d-obtain">${colorize(o.obtain)}</p></section>` : ''}
     ${evTags ? `<section class="d-sec"><h4>触发事件</h4><div class="event-chips">${evTags}</div></section>` : ''}
   `;
+  EffectPreview.render(PlayerStats.current());
   $('#detailClose')?.addEventListener('click', () => {
     $('#detail').classList.remove('open');
     $('#scrim').classList.remove('on');
@@ -748,7 +754,7 @@ function sumScores(c, build, rolls = {}) {
 function buildTotals(c, build, rolls) {
   const acc = sumScores(c, build, rolls);
   const rows = Object.entries(acc).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
-    .map(([k, v]) => `<div class="total-row"><span class="muted">${esc(state.scores[k]?.name || k)}</span><span>${v > 0 ? '+' : ''}${round(v)}</span></div>`).join('');
+    .map(([k, v]) => `<div class="total-row">${Attributes.term(k)}<span>${v > 0 ? '+' : ''}${round(v)}</span></div>`).join('');
   const filled = Object.keys(build).length-Special.count(build);
   return (filled ? `<div class="total-row"><span class="muted">已放器官</span><span>${filled}</span></div>` : '') + (rows || '<span class="hint">尚未放入器官</span>');
 }
@@ -761,6 +767,7 @@ function renderTotals() {
   $('#totals').innerHTML = buildTotals(cavity(), state.build, state.rolls);
   renderSlotDetail();
   $('#bondfx').innerHTML = bondEffects(state.build);
+  PlayerStats.render();
 }
 
 function placedOrgans(build) {
@@ -783,7 +790,7 @@ function renderSlotDetail() {
   }
   const o = slot == null ? null : state.organById.get(entry);
   if (!o) { box.innerHTML = '<span class="hint">点击构筑里的器官查看效果</span>'; return; }
-  box.innerHTML = organInfo(o, state.rolls[slot]);
+  box.innerHTML = organInfo(o, state.rolls[slot],true);
   if (o.rollKeys) {
     const button=document.createElement('button');
     button.type='button';button.id='editRoll';button.className='btn';button.textContent='修改数值';
@@ -791,15 +798,16 @@ function renderSlotDetail() {
   }
 }
 
-function organInfo(o, values) {
+function organInfo(o, values, withEstimate=false) {
   const fx = Special.effects(o);
   const activation = o.activationEffects || [];
   const slots = o.slotEffects || [];
   const scores = Object.entries(values || o.scores || {});
   const body = [`<div class="slot-detail-head">${icon(o.id, 24)}<span><b>${esc(o.name)}</b><small>${o.preview?'开发中 · ':''}${esc(GROUPS[o.group] || o.group)} · ${o.rollKeys ? '可填数值' : 'R'+o.rank}</small></span></div>`];
   if (o.rollKeys && !scores.length) body.push('<p class="hint">尚未填写培养数值</p>');
-  if (scores.length) body.push(`<div>${scores.map(([k, v]) => `<div class="total-row"><span class="muted">${esc(state.scores[k]?.name || k)}</span><span>${v > 0 ? '+' : ''}${round(v)}</span></div>`).join('')}</div>`);
+  if (scores.length) body.push(`<div>${scores.map(([k, v]) => `<div class="total-row">${Attributes.term(k)}<span>${v > 0 ? '+' : ''}${round(v)}</span></div>`).join('')}</div>`);
   if (fx.length) body.push(`<div class="fx-text">${fx.map((t) => t.trim()).filter(Boolean).map(renderRich).join('<br>')}</div>`);
+  if (withEstimate) body.push('<div id="slotEstimate"></div>');
   if (activation.length) body.push(`<div class="activation-line">槽位激活：${activation.map((entry) => renderRich(entry.text || entry)).join('<br>')}</div>`);
   if (slots.length) body.push(`<div class="slot-fx">${slots.map((text) => esc(text)).join('<br>')}</div>`);
   if (o.obtain) body.push(`<div class="obtain-line">获取：${renderRich(o.obtain)}</div>`);
