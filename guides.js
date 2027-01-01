@@ -203,8 +203,9 @@ const Guides = ((roll, special) => {
     const rows = state.guides.filter(g => {
       if (filter.liked && !isLiked(g.id)) return false;
       if ((filter.stage && filter.stage !== g.stage) || (filter.tag && !g.tags.includes(filter.tag))) return false;
-      const items = g.stages.flatMap(s => placedOrgans(s.build[1]).map(o => o.name + ' ' + o.id));
-      return [g.title, g.author, g.summary, g.version, ...g.tags, ...items].join(' ').toLowerCase().includes(filter.q.trim().toLowerCase());
+      const members = g.stages.flatMap(s => placedOrgans(s.build[1]));
+      const items = members.map(o => o.name + ' ' + o.id);
+      return [g.title, g.author, g.summary, g.version, ...g.tags, ...items].join(' ').toLowerCase().includes(filter.q.trim().toLowerCase()) || members.some(o=>Pinyin.matches(o.name,filter.q));
     });
     $('#guideResults').innerHTML = rows.length ? rows.map(g => {
       const s = g.stages[0];
@@ -569,14 +570,14 @@ const Guides = ((roll, special) => {
     root.querySelectorAll('[data-pos]').forEach(b=>b.classList.toggle('picked',Number(b.dataset.pos)===pos));
     const kind=state.slotTypes[slot.type]?.name.split(' #')[0] || '普通';
     $('#slotForm').innerHTML=`<div class="field-pair"><label class="guide-field">第 ${pos+1} 格 · ${esc(kind)}<select id="stageItem"><option value="">留空</option>${special.is(id)?`<option selected disabled>${esc(special.display(id))}</option>`:''}${itemOptions(id)}</select></label>
-      <label class="guide-field">筛选器官<input type="search" id="stageFilter" placeholder="名称或 ID"></label></div>
+      <label class="guide-field">筛选器官<input type="search" id="stageFilter" placeholder="名称、拼音或 ID"></label></div>
       ${organ(id)?.rollKeys?`<div class="roll-editor"><span>${esc(roll.format(s.build[2]?.[pos]) || '未填数值')}</span><button type="button" class="linkbtn" id="stageRoll">修改数值</button></div>`:''}
       <button type="button" class="linkbtn" id="stageSpecial">${special.is(id)?'修改特殊物品':'＋ 特殊物品 / 批量填充'}</button>
       ${organ(id)?`<label class="core-check"><input type="checkbox" id="markCore" ${s.core.includes(id)?'checked':''}> 将此器官设为核心</label>
         <label class="guide-field">可替换为（选填）<select id="altItem"><option value="">不指定</option>${itemOptions(s.alternatives.find(a=>a.from===id)?.to,id)}</select></label>`:''}`;
     $('#stageFilter').oninput=e=>{
       const q=e.target.value.trim().toLowerCase();
-      for(const o of $('#stageItem').options) o.hidden=!!o.value && !(o.text+o.value).toLowerCase().includes(q);
+      for(const o of $('#stageItem').options) o.hidden=!!o.value && !(o.text+o.value).toLowerCase().includes(q) && !Pinyin.matches(o.text.split(' · ')[0],q);
     };
     function replace(item,values) {
       const rolls={...s.build[2]};

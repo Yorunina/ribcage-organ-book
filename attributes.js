@@ -29,7 +29,7 @@ const Attributes = (() => {
     function search(){
       const query=input.value.trim().toLowerCase();
       const keys=Object.keys(state.scores).filter(k=>exact?k===exact:
-        `${k} ${state.scores[k].name} ${describe(k)} ${k.includes('crit_')?'暴击':''}`.toLowerCase().includes(query));
+        `${k} ${state.scores[k].name} ${describe(k)} ${k.includes('crit_')?'暴击':''}`.toLowerCase().includes(query) || Pinyin.matches(state.scores[k].name,query));
       $('#attrCount').textContent=`${keys.length} 项`;
       list.innerHTML=keys.map(k=>`<article><h3>${esc(state.scores[k].name)}</h3><p>${esc(describe(k))}</p></article>`).join('') || '<p class="hint">没有找到这个词条。试试「攻击」或「神经」。</p>';
       list.scrollTop=0;

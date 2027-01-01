@@ -12,7 +12,7 @@ const state = {
   slotSel: null,
 };
 
-const DATA_V = '37';
+const DATA_V = '38';
 const GROUPS = {
   nature: '自然', ender: '末影', nether: '下界', factory: '工厂', machine: '机械',
   magic: '魔法', food: '食物', infected: '感染', plants: '植物', relics: '遗物',
@@ -318,7 +318,7 @@ function matched() {
     if (f.score && !(f.score in o.scores) && !o.rollKeys?.includes(f.score)) return false;
     if (f.q) {
       const hay = (o.name + ' ' + o.id + ' ' + o.effects.join(' ') + ' ' + o.flavor.join(' ')).toLowerCase();
-      if (!hay.includes(f.q)) return false;
+      if (!hay.includes(f.q) && !Pinyin.matches(o.name,f.q)) return false;
     }
     return true;
   }).sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name, 'zh-CN'));
@@ -558,7 +558,7 @@ function renderLibrary() {
   const q = $('#libraryQ').value.trim().toLowerCase();
   const group = $('#libraryGroup').value;
   const order = $('#libraryRank').value;
-  const list = state.organs.filter((o) => (!group || o.group === group) && (!q || `${o.name} ${o.id} ${o.path}`.toLowerCase().includes(q)))
+  const list = state.organs.filter((o) => (!group || o.group === group) && (!q || `${o.name} ${o.id} ${o.path}`.toLowerCase().includes(q) || Pinyin.matches(o.name,q)))
     .sort((a, b) => (order === 'asc' ? a.rank - b.rank : b.rank - a.rank) || a.name.localeCompare(b.name, 'zh-CN'));
   $('#libraryCount').textContent = list.length;
   $('#libraryList').innerHTML = list.length ? list.map((o) => `<button class="library-card rank-${o.rank}" data-id="${esc(o.id)}" type="button">${icon(o.id, 28)}<span class="library-card-body"><b>${esc(o.name)}</b><small><i class="rank-dot"></i>${o.preview?'开发中 · ':''}${esc(GROUPS[o.group] || o.group)} · ${o.rollKeys ? '可填数值' : 'R'+o.rank}</small></span></button>`).join('') : '<p class="hint">没有匹配的器官</p>';
@@ -862,7 +862,7 @@ function closePicker() {
 }
 function renderPickList() {
   const q = $('#pickQ').value.trim().toLowerCase();
-  const list = state.organs.filter((o) => !q || (o.name + o.id).toLowerCase().includes(q));
+  const list = state.organs.filter((o) => !q || (o.name + o.id).toLowerCase().includes(q) || Pinyin.matches(o.name,q));
   $('#pickList').innerHTML = list.map((o) => `
     <button class="card" data-id="${o.id}">
       ${icon(o.id, 24)}

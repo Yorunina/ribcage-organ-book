@@ -29,7 +29,7 @@
     <button class="menu-key" id="groupToggle" aria-controls="filters" aria-expanded="false">分类</button>
     <label class="search">
       <span class="search-icon" aria-hidden="true"></span>
-      <input type="search" id="q" placeholder="搜索名称、ID 或效果" aria-label="搜索名称、ID 或效果" autocomplete="off">
+      <input type="search" id="q" placeholder="名称、拼音、ID 或效果" aria-label="名称、拼音、ID 或效果" autocomplete="off">
       <kbd>/</kbd>
     </label>
     <button class="btn primary" id="filterToggle" popovertarget="refine">
@@ -118,7 +118,7 @@
       <aside class="panel organ-library" id="organLibrary">
         <div class="library-head"><button id="libraryOrgans" aria-pressed="true">器官库 <small id="libraryCount">—</small></button><button id="librarySpecial" aria-pressed="false">特殊物品</button></div>
         <div id="itemLibrary" class="library-list" hidden></div>
-        <label class="search library-search"><span class="search-icon" aria-hidden="true"></span><input type="search" id="libraryQ" aria-label="搜索器官库" placeholder="搜索名称或 ID" autocomplete="off"></label>
+        <label class="search library-search"><span class="search-icon" aria-hidden="true"></span><input type="search" id="libraryQ" aria-label="搜索器官库" placeholder="名称、拼音或 ID" autocomplete="off"></label>
         <div class="library-filters">
           <select id="libraryGroup" aria-label="器官分类"><option value="">全部分类</option></select>
           <select id="libraryRank" aria-label="稀有度排序"><option value="">稀有度</option><option value="desc">从高到低</option><option value="asc">从低到高</option></select>
@@ -197,7 +197,7 @@
 <dialog id="attributeBook" aria-labelledby="attrTitle">
   <section>
     <div class="attr-head"><h2 id="attrTitle">属性词典 <small id="attrCount"></small></h2><button class="btn" id="attrClose" aria-label="关闭属性词典">✕</button></div>
-    <div class="attr-controls"><input type="search" id="attrQuery" placeholder="搜索属性名称或作用" aria-label="搜索属性词条" autocomplete="off"><button class="btn" id="attrAll">全部</button></div>
+    <div class="attr-controls"><input type="search" id="attrQuery" placeholder="属性名称、拼音或作用" aria-label="搜索属性词条" autocomplete="off"><button class="btn" id="attrAll">全部</button></div>
     <div id="attrList" tabindex="0"></div>
   </section>
 </dialog>
@@ -267,7 +267,7 @@
 
 <dialog class="picker" id="picker" aria-label="选择器官"><div class="box">
   <div class="row">
-    <input type="search" id="pickQ" placeholder="搜索器官…" aria-label="搜索器官">
+    <input type="search" id="pickQ" placeholder="名称、拼音或 ID" aria-label="搜索器官">
     <button class="btn" id="pickSpecial">特殊物品</button>
     <button class="btn" id="pickClear">取消</button>
   </div>
@@ -281,10 +281,11 @@
 <script src="./special.js?v=1"></script>
 <script src="./cultured.js?v=3"></script>
 <script src="./tickets.js?v=9"></script>
-<script src="./guides.js?v=9"></script>
-<script src="./attributes.js?v=1"></script>
+<script src="./pinyin.js?v=1"></script>
+<script src="./guides.js?v=10"></script>
+<script src="./attributes.js?v=2"></script>
 <script src="./estimates.js?v=1"></script>
 <script src="./player.js?v=3"></script>
-<script src="./app.js?v=48"></script>
+<script src="./app.js?v=49"></script>
 </body>
 </html>
